@@ -1,0 +1,10 @@
+android/
+ios/
+server/
+node_modules/
+dist/
+web-build/
+.expo/
+package-lock.json
+*.md
+.vscode/
