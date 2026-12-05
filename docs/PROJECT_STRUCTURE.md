@@ -1,43 +1,70 @@
-# EasyTunr - Estructura del Proyecto
+# EasyTunr — Estructura del proyecto
 
 ```
 EasyTunr-ReactNative/
-├── App.js                    # Navegación, cabecera y control de sesión
-├── lib/
-│   ├── api.js                # URL base del backend (según plataforma / EXPO_PUBLIC_API_URL)
-│   ├── authSession.js        # Token JWT en AsyncStorage, refresco y caducidad por inactividad
-│   └── authImage.js          # Descarga de imágenes protegidas por JWT (data URI)
+├── App.js                      # Navegación, rutas públicas/privadas y ciclo de vida de la sesión
+├── lib/                        # Lógica de cliente sin interfaz
+│   ├── api.js                  # URL base del backend (según plataforma o EXPO_PUBLIC_API_URL)
+│   ├── authSession.js          # Token JWT en AsyncStorage, renovación y cierre por inactividad
+│   ├── http.js                 # authFetch: peticiones con token y gestión del 401
+│   ├── conversions.js          # Subida de archivos y espera de la conversión asíncrona
+│   ├── authImage.js            # Descarga de imágenes protegidas por JWT (data URI)
+│   └── notify.js               # Avisos y confirmaciones (web y nativo)
 ├── screens/
-│   ├── js/                   # Lógica de cada pantalla (Login, Register, Home, Photo, Audio, Conversions)
-│   ├── views/                # JSX de cada pantalla
-│   ├── styles/               # StyleSheets + theme.js
-│   └── components/           # AnimatedEntrance, GradientBackground, AuthImage
+│   ├── js/                     # Lógica (estado y handlers) de cada pantalla
+│   ├── views/                  # JSX de cada pantalla (solo presentación)
+│   ├── styles/                 # StyleSheets + theme.js (colores, radios, sombras)
+│   └── components/             # AppHeader, AuthImage, AnimatedEntrance, GradientBackground
 │
-├── server/                   # Backend Flask
-│   ├── server.py             # App: auth, subidas, conversiones, partituras, Swagger
-│   ├── omr/pipeline.py       # Wrapper del CLI de oemer (imagen a MusicXML)
-│   ├── requirements.txt      # Dependencias (las que usa Docker)
-│   ├── pyproject.toml        # Mismas dependencias para Poetry
+├── server/                     # Backend Flask
+│   ├── server.py               # Punto de entrada: create_app() (app factory)
+│   ├── config.py               # Lectura y validación de server/.env
+│   ├── extensions.py           # Instancias compartidas: mongo, bcrypt, jwt, tareas, pipeline OMR
+│   ├── api/                    # Rutas HTTP (blueprints)
+│   │   ├── auth.py             #   /register, /login, /user, /auth/refresh
+│   │   ├── conversions.py      #   /upload/photo, /upload/audio, /conversion_status/<id>
+│   │   ├── sheets.py           #   /sheets (listar, reordenar, borrar) y descargas /uploads/*
+│   │   ├── docs.py             #   /health, /openapi.json, /docs (Swagger UI)
+│   │   └── openapi.py          #   Especificación OpenAPI
+│   ├── services/               # Lógica de negocio (sin Flask)
+│   │   ├── image_conversion.py #   Imagen/PDF → MusicXML (normalización + Clarity)
+│   │   ├── audio_conversion.py #   Audio → MusicXML (pYIN)
+│   │   ├── tasks.py            #   Estado de las conversiones en segundo plano
+│   │   ├── users.py            #   Usuarios y partituras en MongoDB
+│   │   └── storage.py          #   Archivos en disco
+│   ├── omr/pipeline.py         # Envoltorio del subproceso de Clarity-OMR
+│   ├── clarity/                # Código de Clarity-OMR (los pesos no se versionan)
+│   ├── requirements.txt        # Dependencias Python (única fuente)
+│   ├── pyproject.toml          # Configuración de Ruff
 │   ├── Dockerfile
-│   ├── .env.example          # Plantilla de server/.env (el .env real no se versiona)
-│   └── uploads/              # Archivos subidos y conversiones (no versionado)
+│   └── .env.example            # Plantilla de server/.env
 │
-├── android/ ios/             # Proyectos nativos (Expo prebuild)
-├── docker-compose.yml        # MongoDB 7 + backend
-├── wsl-up.sh / wsl-down.sh / wsl-logs.sh
+├── android/ ios/               # Proyectos nativos (Expo prebuild)
+├── docker-compose.yml          # MongoDB 7 + backend (docker-compose.gpu.yml para NVIDIA)
+├── wsl-up.sh / wsl-down.sh / wsl-logs.sh / wsl-setup-gpu.sh
 └── docs/
 ```
 
+## Convenciones
+
+- **Frontend:** Prettier (`npm run format`) y ESLint con la configuración de Expo (`npm run lint`).
+  Cada pantalla se divide en lógica (`screens/js`), vista (`screens/views`) y estilos (`screens/styles`).
+  Las peticiones autenticadas pasan siempre por `lib/http.js`.
+- **Backend:** Ruff como linter y formateador (`ruff check .` y `ruff format .` en `server/`), PEP 8 con líneas
+  de 120 caracteres. Las rutas solo validan la petición y delegan en `services/`.
+- **Errores de la API:** siempre `{"message": "..."}` (los errores de JWT añaden un código `error`).
+- **Idioma:** comentarios, docstrings y mensajes al usuario en español; identificadores en inglés.
+
 ## Tech stack
 
-**Frontend:** React Native 0.83, Expo 55, React 19.2, React Navigation 7, react-native-paper.
+- **Frontend:** React Native 0.83, Expo 55, React 19.2, React Navigation 7, react-native-paper, dnd-kit (web).
+- **Backend:** Flask 3, flask-jwt-extended, PyMongo, Clarity-OMR (PyTorch), librosa, music21, Gunicorn.
+- **Infra:** Docker Compose (MongoDB 7 + backend), scripts para WSL.
 
-**Backend:** Flask 3, flask-jwt-extended, PyMongo, music21, oemer (OMR), librosa (pitch tracking de audio), Gunicorn.
+## Problemas frecuentes
 
-**Infra:** Docker Compose (MongoDB 7 + backend), scripts para WSL.
-
-## Troubleshooting
-
-- **El emulador Android no llega a la API:** usa `10.0.2.2:5000` (es el valor por defecto) o define `EXPO_PUBLIC_API_URL`.
-- **`RuntimeError: JWT_SECRET_KEY no esta configurada`:** falta `server/.env`. Cópialo desde `.env.example`, o arranca con `wsl-up.sh`, que lo crea.
-- **Error 503 de MongoDB:** `docker compose ps` para comprobar que `easytunr-mongo` está healthy.
+- **El emulador Android no llega a la API:** usa `10.0.2.2:5000` (el valor por defecto) o define
+  `EXPO_PUBLIC_API_URL`.
+- **`RuntimeError: JWT_SECRET_KEY no está configurada`:** falta `server/.env`; cópialo de `.env.example`.
+- **Error 503 de MongoDB:** `docker compose ps` para comprobar que `easytunr-mongo` está *healthy*.
+- **"No se encuentra Clarity-OMR":** revisa que `server/clarity/omr.py` exista y que los pesos estén copiados.

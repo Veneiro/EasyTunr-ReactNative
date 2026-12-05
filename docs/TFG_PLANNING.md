@@ -1,0 +1,192 @@
+# EasyTunr — Planning del TFG
+
+> Documento vivo. Marca las casillas `[x]` según avances y apunta lo hecho en el **Registro de progreso** al final.
+> Inicio del plan: **18 nov 2026** · Replanificado: **5 dic 2026** · Entrega objetivo: **mediados de febrero 2027** (⚠️ confirmar fecha de depósito real de la universidad).
+
+---
+
+## 1. Idea y enfoque
+
+**EasyTunr**: sacas el móvil, haces una foto a una partitura y obtienes un **MusicXML** lo más preciso posible, que puedes **corregir** con un editor integrado para dejarlo perfecto. Una sola base de código (Expo) para:
+
+- **Móvil (eje central):** captura muy sencilla (escáner de documentos del sistema), conversión, revisión y correcciones rápidas.
+- **Web / tablet / PC:** biblioteca y corrección cómoda en pantalla grande.
+
+**Mensaje del TFG** (Ingeniería del Software): no se trata de superar el estado del arte en OMR (es un problema de investigación abierto) ni de competir en funciones con editores completos (MuseScore, Aria). La aportación es:
+
+1. Un **sistema completo y bien diseñado** (requisitos, arquitectura, pruebas, despliegue, metodología).
+2. Que **integra un modelo OMR existente** (Clarity-OMR) en el servidor y **mejora sus resultados** con una captura y un preprocesado adecuados.
+3. Que permite **corregir los errores de forma eficiente** con un editor centrado en la corrección, igual en móvil y en web.
+4. Y que lo **demuestra con métricas**: precisión (A/B y comparativa con otras herramientas) y estudio de usabilidad con usuarios.
+
+---
+
+## 2. Alcance
+
+### Dentro (MVP)
+- **Captura en móvil** con el escáner de documentos del sistema (VisionKit en iOS, ML Kit Document Scanner en Android): recorte, perspectiva y varias páginas → PDF/imagen.
+- Subida de foto (cámara/galería) o PDF multipágina → MusicXML (también desde la web).
+- Preprocesado de imagen en el servidor con OpenCV (perspectiva, enderezado, contraste) para fotos que no vienen del escáner (galería, web).
+- Procesamiento asíncrono con estado de la tarea persistente.
+- Biblioteca de partituras del usuario (ya existe: listar, ordenar, borrar).
+- **Editor de corrección**, un único componente web (Verovio u OSMD) usado en la web directamente y en la app con *DOM components* de Expo:
+  - Seleccionar nota/silencio → cambiar altura, duración, alteración; borrar/insertar.
+  - Cambiar armadura y compás.
+  - Deshacer/rehacer.
+  - Guardar versiones en el backend.
+  - Exportar MusicXML / MIDI / PDF.
+  - En móvil: revisión y correcciones rápidas (interfaz táctil simplificada); en pantalla grande: edición completa.
+- Autenticación JWT (ya existe).
+
+### Lo que te diferencia (si da tiempo, en este orden de prioridad)
+1. Imagen original al lado del editor (debajo en móvil), con el compás seleccionado resaltado en la imagen.
+2. Resaltar los símbolos donde el modelo tiene poca confianza (si Clarity da puntuaciones o coordenadas).
+3. Reproducción MIDI.
+
+### Fuera (trabajo futuro en la memoria)
+- Conversión de audio → MusicXML (el código existente se queda pero no se amplía).
+- Reconocimiento en el propio dispositivo (sin conexión), como hace Aria: se discute en la memoria como alternativa de arquitectura.
+- Entrenar o reentrenar un modelo OMR propio.
+- Editor de composición completo (varias voces complejas, letra, articulaciones avanzadas…).
+- Publicación en App Store / Google Play (basta con builds de desarrollo para la demo y el estudio).
+
+---
+
+## 3. Decisiones
+
+| # | Decisión | Propuesta | Estado |
+|---|----------|-----------|--------|
+| D1 | Plataforma | Expo (React Native): app móvil para captura y revisión + web para corrección cómoda; editor compartido como componente web (DOM component en nativo). Se descartó migrar a React + Vite porque el móvil es el eje central (5 dic). | ✅ decidido · ⏳ comentar con tutor |
+| D2 | Audio → MusicXML | Congelado, trabajo futuro | ⏳ confirmar con tutor |
+| D3 | Librería de dibujo del editor | Verovio (toolkit WASM) vs OSMD → prueba rápida en web **y dentro de la app en un móvil real** | ⏳ |
+| D4 | Cola de tareas | Persistir estado en Mongo (+ hilo/ThreadPool) o RQ+Redis | ⏳ |
+| D5 | Métrica de precisión | F1 a nivel de nota (altura+duración) por compás; opcional TEDn / musicdiff | ⏳ |
+| D6 | Metodología | Scrum con sprints de 1–2 semanas + GitHub Projects | ⏳ |
+| D7 | Captura en móvil | Escáner de documentos nativo mediante plugin (p. ej. `react-native-document-scanner-plugin`) → requiere development build, no Expo Go | ⏳ prueba rápida |
+
+---
+
+## 4. Estado actual del proyecto (5 dic 2026)
+
+- **Frontend**: Expo SDK 55 / React Native 0.83 / react-native-web. Pantallas: Login, Register, Home, Audio, PhotoConverter, Conversions. Código dividido en `screens/js` (lógica), `screens/views` (render), `screens/styles`; utilidades en `lib/`.
+- **Backend**: Flask con app factory y blueprints (`server/api/`), lógica en `server/services/`, JWT, MongoDB (archivos en disco, `server/uploads/`), Swagger en `/docs`.
+- **OMR**: Clarity-OMR en `server/clarity/` (pesos `yolo.pt` + `model.safetensors`, ignorados en git), llamado desde `omr/pipeline.py`. Preprocesado actual: solo rotación EXIF + redimensionar a ≤3500 px. La imagen original (normalizada a PNG) se conserva.
+- **Docker**: `docker-compose.yml` (+ `docker-compose.gpu.yml` para NVIDIA). Scripts `wsl-*.sh`.
+- **Audio**: librosa → music21 (funciona, fuera de alcance).
+- **Calidad**: Prettier + ESLint (frontend) y Ruff (backend) configurados y sin avisos.
+- ⚠️ La limpieza del 18 nov está **sin commit** y sin probar con Clarity real.
+
+### Deuda técnica detectada
+- [ ] Estado de las tareas (`services/tasks.py`) en memoria → se pierde al reiniciar y obliga a 1 worker. Persistir en Mongo.
+- [x] `console.log` de depuración y código muerto (limpieza del 18 nov).
+- [ ] Sin pruebas automáticas (ni backend ni frontend).
+- [ ] Sin CI.
+- [x] La imagen original se borraba tras convertir → ahora se conserva (PNG normalizado o PDF).
+- [ ] `expo-av` está obsoleto en Expo 55 (pantalla de audio). Fuera de alcance, pero migrar a `expo-audio` si da problemas.
+- [ ] Descarga del MusicXML solo en web (en nativo muestra un aviso) → en móvil, compartir/guardar con `expo-sharing`.
+
+### Referencias del estado del arte a revisar
+- **Aria** (https://github.com/hdi200/aria): lector/editor de partituras para iOS/Android (SwiftUI + motor de MuseScore, GPL v3) con escáner OMR en beta. El reconocimiento es en el dispositivo (paquete privado `ScannerCore`, modelos "copisteria" + PaddleOCR con ONNX Runtime) y no publica métricas de precisión. Útil como **rival en la comparativa** y como referencia de captura (escáner de documentos del sistema).
+- Audiveris, oemer, homr, Clarity-OMR, SMT (OMR); MuseScore (importación de PDF), Flat.io, Noteflight (editores).
+
+---
+
+## 5. Planning por semanas
+
+> Del 18 nov al 5 dic solo se hizo la limpieza del código: el plan original va ~2 semanas tarde. Se recupera usando la Navidad como semanas de trabajo (ya no de colchón) y adelgazando el editor en móvil a "revisión + correcciones rápidas".
+
+### ~~S1 · 18–24 nov — Alcance y análisis~~ → movido a la semana A
+
+### Semana A · 5–11 dic — Asegurar la base y decisiones técnicas
+- [ ] Probar una conversión real con Clarity (web) y hacer commit de la limpieza (rama nueva).
+- [ ] Prueba rápida del editor: Verovio vs OSMD dibujando un MusicXML real de Clarity y seleccionando una nota, **en web y dentro de la app (DOM component) en un móvil real** → decidir D3.
+- [ ] Comprobar si Clarity da coordenadas o confianza por símbolo (para lo que te diferencia 1 y 2).
+- [ ] Prueba rápida del escáner de documentos nativo en un development build (D7).
+- [ ] Borrador de requisitos (RF, RNF, casos de uso / historias de usuario) y diagrama de arquitectura (componentes + despliegue).
+- [ ] Reunión con tutor: alcance (§2), D1, D2, D6 y **fechas de depósito y defensa**.
+- [ ] Crear tablero en GitHub Projects con las tareas de este documento.
+
+### Semana B · 12–18 dic — Pipeline robusto + base de evaluación
+- [ ] Captura con el escáner de documentos en la pantalla de conversión (móvil).
+- [ ] Persistir estado de tareas en Mongo (D4); progreso por página.
+- [ ] PDF multipágina: progreso por página y unir el resultado.
+- [ ] Manejo de errores y mensajes claros al usuario.
+- [ ] **Conjunto de prueba**: 20–40 páginas (fotos reales en distintas condiciones + PDFs limpios) con su partitura de referencia (MuseScore/IMSLP). Guardar en `eval/dataset/` (o fuera del repo si pesa).
+- [ ] **Script de métricas** `eval/evaluate.py`: compara MusicXML predicho vs referencia → F1 de notas, tasa de error. Obtener la **precisión de partida**.
+- [ ] Memoria: empezar estado del arte (OMR, formatos MusicXML/MEI, editores, Aria).
+
+### Semanas C–E · 19 dic – 8 ene (Navidad, ritmo algo menor) — Editor mínimo
+- [ ] Componente editor (web) con la librería elegida, integrado en web y en la app.
+- [ ] Modelo interno editable (MusicXML ↔ estructura JS, o MEI si se usa Verovio).
+- [ ] Selección de nota/silencio con ratón, teclado (flechas, ↑↓ altura, 1–7 duración, Supr) y toque.
+- [ ] Insertar/borrar notas y silencios; alteraciones; armadura y compás.
+- [ ] Deshacer/rehacer (patrón Command).
+- [ ] Guardar versión en backend (`PUT /sheets/<key>/musicxml`, historial de versiones).
+- [ ] Exportar MusicXML / MIDI / PDF (en móvil, compartir).
+- [ ] Pruebas unitarias del modelo del editor y de undo/redo (Jest).
+- [ ] Memoria: capítulos de análisis y diseño.
+
+### Semanas F–G · 9 – 18 ene — Móvil, preprocesado y calidad
+- [ ] Interfaz de revisión rápida en móvil (táctil) sobre el mismo editor.
+- [ ] Preprocesado OpenCV en el servidor (fotos de galería/web), activable con flag para el A/B.
+- [ ] Imagen original al lado del editor con resaltado del compás (si da tiempo).
+- [ ] Pruebas backend (pytest: auth, sheets, conversión con OMR simulado) y de extremo a extremo en web (Playwright): login → subir → convertir → editar → exportar.
+- [ ] CI con GitHub Actions (lint + pytest + jest).
+
+### Semana H · 19 – 25 ene — Evaluación
+- [ ] Experimento A/B de precisión: foto sin tratar / escáner de documentos / preprocesado OpenCV (por condición: plana / inclinada / poca luz / curvada).
+- [ ] **Comparativa** sobre el mismo conjunto de prueba: EasyTunr vs Aria (beta) y, si es viable, MuseScore/Audiveris.
+- [ ] Estudio con 5–8 usuarios (músicos): tiempo en corregir con EasyTunr vs transcribir desde cero en MuseScore + cuestionario **SUS** + comentarios.
+- [ ] Tablas y gráficas para la memoria.
+
+### Semanas I–J · 26 ene – 8 feb — Despliegue y memoria
+- [ ] Despliegue en VPS con Docker Compose (HTTPS, secretos por variables de entorno) y builds de la app para la demo.
+- [ ] Vídeo de demo (2–3 min): foto con el móvil → corrección → exportar.
+- [ ] Memoria completa: implementación, pruebas, evaluación, conclusiones, trabajo futuro.
+- [ ] Manual de usuario e instalación (anexos).
+
+### Semana K · 9 – 15 feb — Cierre
+- [ ] Revisión del tutor y correcciones.
+- [ ] Diapositivas de la defensa + ensayo.
+- [ ] Depósito.
+
+### Si vas justo, recorta en este orden
+Reproducción MIDI → resaltado de confianza → resaltado en la imagen → preprocesado OpenCV (si el escáner nativo ya da buena calidad) → comparativa con herramientas distintas de Aria. **Nunca recortar**: captura en móvil, editor de corrección, evaluación con métricas, pruebas, memoria.
+
+---
+
+## 6. Estructura propuesta de la memoria
+1. Introducción (motivación, objetivos, estructura)
+2. Estado del arte (OMR, formatos MusicXML/MEI, editores y apps existentes, incl. Aria)
+3. Metodología y planificación (Scrum, sprints, costes, replanificación del 5 dic)
+4. Análisis (requisitos, casos de uso)
+5. Diseño (arquitectura, modelo de datos, API, diseño del editor compartido web/móvil, OMR en servidor vs en dispositivo)
+6. Implementación (captura, pipeline, preprocesado, editor, despliegue)
+7. Pruebas (unitarias, integración, extremo a extremo, CI)
+8. Evaluación (precisión A/B, comparativa con otras herramientas, estudio de usuarios, SUS)
+9. Conclusiones y trabajo futuro
+- Anexos: manual de usuario, manual de instalación, API (Swagger)
+
+> Escribirla **de forma incremental cada semana**. Una memoria completa cuesta 3–4 semanas de trabajo efectivo.
+
+---
+
+## 7. Riesgos
+| Riesgo | Mitigación |
+|--------|------------|
+| El editor se come el tiempo | Alcance limitado a corrección; librería de dibujo existente; en móvil solo revisión rápida |
+| El editor web no funciona bien dentro de la app (DOM component / WebView) | Se valida en la semana A en un móvil real; plan B: editor solo en web y móvil limitado a captura + vista previa |
+| Clarity no da coordenadas/confianza | Lo que te diferencia 1–2 pasa a trabajo futuro; resaltado por compás aproximado |
+| Conversión lenta sin GPU | Cola asíncrona + progreso; GPU opcional (`docker-compose.gpu.yml`) |
+| Builds nativos (development build, firma iOS) dan problemas | Priorizar Android para la demo y el estudio; iOS si hay tiempo |
+| Pocas personas para el estudio | Reclutar pronto (conservatorio, bandas, amigos músicos) — empezar en las semanas C–E |
+| Fecha de depósito antes de lo previsto | Confirmar en la semana A y comprimir H–K |
+| Ya no hay colchón (Navidad se usa para trabajar) | Seguir el orden de recorte de §5 sin dudar |
+
+---
+
+## 8. Registro de progreso
+<!-- Añade una línea por sesión de trabajo: fecha · qué se hizo · siguiente paso -->
+- **2026-11-18** · Creado este planning. Siguiente: tareas del S1 (reunión con tutor, requisitos, prueba Verovio/OSMD).
+- **2026-11-18** · Limpieza general: reparado el merge `5ab02ae` (el servidor no arrancaba y las conversiones fallaban), backend dividido en blueprints + servicios, `authFetch` común en el frontend, pantalla de audio adaptada a la API asíncrona, miniaturas con `AuthImage`, Prettier/ESLint/Ruff configurados, documentación actualizada. Verificado con una prueba de humo del backend (Mongo simulado + Clarity falso). Siguiente: probar la app real (web) con Clarity y seguir con el S1.
+- **2026-12-05** · Replanificación: el móvil vuelve a ser el eje central (captura con escáner de documentos + revisión), se mantiene Expo (D1) con el editor como componente web compartido, Aria entra como referencia y rival en la comparativa, calendario reajustado (~2 semanas de retraso, Navidad pasa a ser de trabajo). Siguiente: commits de la limpieza y tareas de la semana A.

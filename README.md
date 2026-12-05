@@ -1,51 +1,47 @@
 # EasyTunr
 
-App React Native (Expo) que convierte partituras fotografiadas y grabaciones de audio a MusicXML.
-Backend Flask (Python) + MongoDB.
+Aplicación que convierte fotos o PDF de partituras (y grabaciones de melodías) a **MusicXML**.
+Frontend en React Native + Expo (web principalmente) y backend Flask + MongoDB con el modelo
+[Clarity-OMR](https://github.com/clquwu/Clarity-OMR).
 
-## Arranque rapido
+Proyecto de TFG: el alcance y el planning están en [docs/TFG_PLANNING.md](docs/TFG_PLANNING.md).
 
-### 1. Backend + MongoDB (Docker en WSL)
+## Arranque rápido
 
-Desde Ubuntu en WSL, en la raiz del repo:
+### 1. Backend + MongoDB
+
+Ver [server/README.md](server/README.md). Resumen con Docker en WSL:
 
 ```bash
-bash ./wsl-up.sh            # la primera vez crea server/.env con un JWT_SECRET_KEY aleatorio
-bash ./wsl-up.sh --build    # si cambiaste requirements.txt o el Dockerfile
-bash ./wsl-logs.sh          # logs del backend en tiempo real
-bash ./wsl-down.sh          # parar servicios
+bash ./wsl-up.sh
 ```
 
-Servicios:
-
-- API backend: http://localhost:5000
+- API: http://localhost:5000
 - Swagger UI: http://localhost:5000/docs
-- MongoDB: mongodb://localhost:27017
 
 ### 2. Frontend
 
-En otra terminal:
-
 ```bash
 npm install
-npm start
+npm run web        # navegador
+npm run android    # o ios: requiere compilar el cliente nativo
 ```
 
-Por defecto la app apunta a `http://10.0.2.2:5000` en el emulador Android y a
-`http://127.0.0.1:5000` en iOS/web. Para otra URL (por ejemplo un movil fisico), crea
-`.env.local` con `EXPO_PUBLIC_API_URL=http://<ip-del-pc>:5000`.
+Por defecto la app apunta al puerto 5000 del mismo host en web, a `10.0.2.2:5000` en el emulador Android
+y a la IP del ordenador que sirve Metro en un móvil físico. Para otra URL, crea `.env.local` con
+`EXPO_PUBLIC_API_URL=http://<ip-del-pc>:5000`.
 
-## Configuracion
-
-`server/.env` **no se sube a git**. La plantilla es [server/.env.example](server/.env.example).
-Si arrancas el backend sin Docker, copiala a `server/.env` y genera un secreto:
+## Calidad de código
 
 ```bash
-python -c "import secrets; print(secrets.token_urlsafe(48))"
+npm run lint           # ESLint
+npm run format         # Prettier (format:check para solo comprobar)
+cd server && ruff check . && ruff format .
 ```
 
-## Documentacion
+## Documentación
 
+- [docs/TFG_PLANNING.md](docs/TFG_PLANNING.md): planning del TFG
+- [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md): estructura y convenciones
+- [docs/CONVERSIONS.md](docs/CONVERSIONS.md): cómo funcionan las conversiones
 - [server/README.md](server/README.md): backend, variables y endpoints
-- [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md): estructura del proyecto
-- [docs/OEMER_INTEGRATION.md](docs/OEMER_INTEGRATION.md): como funcionan las conversiones imagen/audio a MusicXML
