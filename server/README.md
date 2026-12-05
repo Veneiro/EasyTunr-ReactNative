@@ -1,156 +1,74 @@
 # EasyTunr Server
 
-Backend Flask con autenticacion JWT, conversion imagen/audio a MusicXML y MongoDB.
+Backend Flask: autenticación JWT, conversión de partituras (imagen/PDF y audio) a MusicXML y biblioteca de
+partituras en MongoDB. La estructura del código está descrita en
+[docs/PROJECT_STRUCTURE.md](../docs/PROJECT_STRUCTURE.md).
 
-## 1. Ejecucion recomendada (WSL + Docker)
+## Requisito previo: Clarity-OMR
 
-Desde la raiz del repo:
+El código de Clarity-OMR está en `server/clarity/`, pero los pesos del modelo no se versionan. Copia
+`yolo.pt` y `model.safetensors` a `server/clarity/` (o descárgalos de HuggingFace `clquwu/Clarity-OMR`).
+
+## Opción 1: Docker en WSL (recomendada)
+
+Desde la raíz del repo, en Ubuntu (WSL):
 
 ```bash
-bash ./wsl-up.sh
+bash ./wsl-up.sh            # levanta MongoDB + backend (usa la GPU si Docker la ve)
+bash ./wsl-up.sh --build    # si cambiaste requirements.txt o el Dockerfile
+bash ./wsl-logs.sh          # logs del backend
+bash ./wsl-down.sh          # parar
 ```
 
 - API: http://localhost:5000
 - Swagger UI: http://localhost:5000/docs
-- OpenAPI JSON: http://localhost:5000/openapi.json
 
-Docker Compose lee `server/.env` y sobrescribe `MONGO_URI` para apuntar al contenedor `mongo`.
+Con Docker no hace falta `server/.env`: `docker-compose.yml` define las variables (en desarrollo usa un
+`JWT_SECRET_KEY` de prueba; en producción hay que exportar uno real). El código de `server/` se monta en el
+contenedor, así que basta con reiniciarlo para ver los cambios.
 
-## 2. Ejecucion local sin Docker
+## Opción 2: local sin Docker
 
-Requiere MongoDB corriendo en local y Python 3.10-3.12 (rango que admite oemer).
-
-```bash
-cd server
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env     # y rellena JWT_SECRET_KEY
-python server.py
-```
-
-`server.py` lee `server/.env` aunque lo lances desde otra carpeta.
-
-## 3. Variables de entorno (`server/.env`)
-
-```env
-MONGO_URI=mongodb://localhost:27017/easytunr
-JWT_SECRET_KEY=tu_clave_super_secreta
-OMR_ENGINE=clarity-omr
-OMR_DEVICE=cpu
-OMR_CLARITY_REPO_PATH=C:\ruta\a\Clarity-OMR
-OMR_CLARITY_PYTHON=python
-OMR_CLARITY_FAST=true
-OMR_MODEL_WEIGHTS=
-OMR_CONFIDENCE=0.25
-OMR_SEQ2SEQ_MODEL_ID=clquwu/Clarity-OMR
-OMR_SEQ2SEQ_MAX_NEW_TOKENS=256
-OMR_SEQ2SEQ_NUM_BEAMS=2
-OMR_STAFF_PROJECTION_FACTOR=0.55
-```
-
-## 4. Endpoints
-
-- `OMR_ENGINE=clarity-omr` ahora ejecuta el flujo oficial del repo `clquwu/Clarity-OMR` (deteccion de pentagramas + reconocimiento + export MusicXML).
-- Debes clonar ese repo y configurar `OMR_CLARITY_REPO_PATH`.
-- Si `OMR_ENGINE` es distinto a `clarity-omr`, se usa el pipeline interno de EasyTunr.
-
-## 5. Flujo de conversion
-
-1. El archivo subido se guarda en `uploads/` con un nombre UUID.
-2. Un hilo en segundo plano convierte el archivo (ver [docs/OEMER_INTEGRATION.md](../docs/OEMER_INTEGRATION.md)).
-3. El resultado se guarda en `uploads/conversions/` y la entrada se anade a `users.sheets` en MongoDB.
-4. El original se conserva, porque la app lo muestra y lo reproduce. Se borra al eliminar la partitura o si la conversion falla.
-
-Pipeline:
-
-1. Guarda imagen en `server/uploads/`.
-2. Ejecuta transcripcion OMR.
-3. Guarda `*.omr.json` y `*.musicxml` en `server/uploads/conversions/`.
-4. Guarda metadata en MongoDB (`users.sheets`).
-
-## 5. Integrar modelo externo (.pt)
-
-El entrenamiento se hace fuera del repo (por ejemplo en Google Colab).
-Cuando tengas `best.pt`:
-
-1. Guarda el archivo en una ruta estable (local o dentro de `server/`).
-2. Configura en `server/.env`:
-
-```env
-OMR_MODEL_WEIGHTS=C:\ruta\a\best.pt
-OMR_CONFIDENCE=0.25
-OMR_DEVICE=cpu
-```
-
-3. Reinicia backend.
-
-## 6. Usar enfoque CRNN/Pixel2Sequence (sin entrenamiento local)
-
-Tambien puedes usar un modelo preentrenado de tipo image-to-sequence (staff-wise).
-
-Configura en `server/.env`:
-
-```env
-OMR_ENGINE=seq2seq
-OMR_SEQ2SEQ_MODEL_ID=tu-org/tu-modelo-omr
-OMR_DEVICE=cuda
-OMR_SEQ2SEQ_MAX_NEW_TOKENS=256
-OMR_SEQ2SEQ_NUM_BEAMS=2
-OMR_STAFF_PROJECTION_FACTOR=0.55
-```
-
-Notas practicas:
-
-- El pipeline segmenta por pentagramas para reducir consumo de memoria.
-- El endpoint sigue siendo `POST /upload/photo`.
-- Si la secuencia no se puede parsear a notas, se aplica fallback heuristico para mantener salida MusicXML.
-- El parser actual admite tokens como `C4`, `D#5:q`, `Eb4:0.5`.
-
-### Arranque rapido recomendado (estable)
-
-1. Instala dependencias del backend:
+Requiere MongoDB en local y Python 3.10–3.12.
 
 ```bash
 cd server
-python -m pip install -r requirements.txt
-```
-
-2. Arranca el servidor:
-
-```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env             # rellena JWT_SECRET_KEY
 python server.py
 ```
 
-3. Sube una imagen a `POST /upload/photo` desde la app.
+## Variables de entorno
 
-Que se descarga automaticamente la primera vez:
+Ver [`.env.example`](.env.example). Obligatorias: `MONGO_URI` y `JWT_SECRET_KEY` (≥ 32 caracteres). Las de
+Clarity-OMR (`OMR_*`) están explicadas en [docs/CONVERSIONS.md](../docs/CONVERSIONS.md).
 
-- Paquetes Python de `requirements.txt` (incluye `torch`, `transformers`, `Pillow`).
-- Si activas `seq2seq`, tambien se descargan pesos del modelo en `OMR_SEQ2SEQ_MODEL_ID`.
+## Endpoints
 
-No tienes que entrenar ningun modelo localmente.
+La referencia completa está en Swagger (`/docs`). Resumen:
 
-## 7. Clarity-OMR como flujo principal
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET | `/health` | Estado del servicio |
+| POST | `/register` · `/login` | Registro e inicio de sesión (devuelve el JWT) |
+| GET | `/user` | Email del usuario autenticado |
+| POST | `/auth/refresh` | Renovar el token |
+| POST | `/upload/photo` · `/upload/audio` | Iniciar una conversión (202 + `task_id`) |
+| GET | `/conversion_status/<task_id>` | Estado de la conversión |
+| GET | `/sheets` | Partituras del usuario |
+| PATCH | `/sheets/reorder` | Reordenar partituras |
+| DELETE | `/sheets/<sheet_key>` | Eliminar una partitura y sus archivos |
+| GET | `/uploads/sheets/<file>` · `/uploads/conversions/<file>` | Descargar original o MusicXML |
 
-1. Clona el repo oficial:
+Todas salvo `/health`, `/docs`, `/register` y `/login` requieren `Authorization: Bearer <token>`. Los errores
+se devuelven como `{"message": "..."}`.
+
+## Calidad de código
 
 ```bash
-git clone https://github.com/clquwu/Clarity-OMR.git
-cd Clarity-OMR
-pip install -r requirements.txt
+pip install ruff
+ruff check .       # linter (PEP 8, imports, bugs frecuentes)
+ruff format .      # formateador
 ```
-
-2. Configura EasyTunr:
-
-```env
-OMR_ENGINE=clarity-omr
-OMR_DEVICE=cpu
-OMR_CLARITY_REPO_PATH=C:\ruta\a\Clarity-OMR
-OMR_CLARITY_PYTHON=python
-OMR_CLARITY_FAST=true
-```
-
-3. Reinicia backend.
-
-Con esto, `POST /upload/photo` ejecuta `omr.py` del proyecto Clarity-OMR y guarda el MusicXML real generado por ese modelo en `uploads/conversions/`.
