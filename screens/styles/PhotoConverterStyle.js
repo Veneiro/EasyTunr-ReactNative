@@ -97,7 +97,7 @@ export default StyleSheet.create({
   uploadElapsedText: {
     marginTop: 6,
     fontSize: 13,
-    color: theme.colors.textMuted,
+    color: theme.colors.muted,
     textAlign: "center",
   },
   uploadHintText: {
@@ -106,6 +106,11 @@ export default StyleSheet.create({
     color: theme.colors.primaryDark,
     textAlign: "center",
     maxWidth: 480,
+  },
+  uploadButton: {
+    marginTop: 20,
+    width: "100%",
+    maxWidth: 360,
   },
   pdfPlaceholder: {
     width: "100%",
@@ -126,7 +131,7 @@ export default StyleSheet.create({
   },
   pdfPlaceholderText: {
     fontSize: 13,
-    color: theme.colors.textMuted,
+    color: theme.colors.muted,
     textAlign: "center",
     paddingHorizontal: 12,
   },

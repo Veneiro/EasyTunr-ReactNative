@@ -68,4 +68,10 @@ export default StyleSheet.create({
   secondaryButtonText: {
     color: theme.colors.primary,
   },
+  error: {
+    color: theme.colors.danger,
+    marginBottom: 10,
+    textAlign: "center",
+    fontWeight: "700",
+  },
 });

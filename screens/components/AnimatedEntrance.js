@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { Animated, Easing } from "react-native";
 
+/** Aparición con fundido y desplazamiento vertical, opcionalmente retrasada (`delay` en ms). */
 export default function AnimatedEntrance({
   children,
   delay = 0,
@@ -8,7 +9,8 @@ export default function AnimatedEntrance({
   duration = 520,
   style,
 }) {
-  const progress = useRef(new Animated.Value(0)).current;
+  // useState con inicializador: el Animated.Value se crea una sola vez por montaje.
+  const [progress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const animation = Animated.timing(progress, {

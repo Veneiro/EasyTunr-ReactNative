@@ -1,30 +1,32 @@
 import React, { useState } from "react";
-import LoginScreenView from "../views/LoginScreenView";
+
 import { apiUrl } from "../../lib/api";
 import { saveAuthSession } from "../../lib/authSession";
+import LoginScreenView from "../views/LoginScreenView";
 
-const LoginScreen = ({ navigation, onLoginSuccess }) => {
+/** Inicio de sesión. Al tener éxito guarda el token y avisa a App.js con `onLoginSuccess`. */
+export default function LoginScreen({ navigation, onLoginSuccess }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
   const handleLogin = async () => {
+    setErrorMessage("");
     try {
       const response = await fetch(apiUrl("/login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-
       const data = await response.json();
-      if (response.ok) {
-        await saveAuthSession(data.token, data.token_expires_in_seconds || 600);
-        onLoginSuccess(data.email);
-      } else {
-        setErrorMessage(data.message || "Error desconocido. Intenta nuevamente.");
+      if (!response.ok) {
+        setErrorMessage(data.message || "No se pudo iniciar sesión.");
+        return;
       }
-    } catch (error) {
-      setErrorMessage("Hubo un problema al conectar con el servidor.");
+      await saveAuthSession(data.token, data.token_expires_in_seconds);
+      onLoginSuccess(data.email);
+    } catch {
+      setErrorMessage("No se pudo conectar con el servidor.");
     }
   };
 
@@ -39,6 +41,4 @@ const LoginScreen = ({ navigation, onLoginSuccess }) => {
       navigation={navigation}
     />
   );
-};
-
-export default LoginScreen;
+}

@@ -1,150 +1,121 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
 import { Audio } from "expo-av";
 import * as DocumentPicker from "expo-document-picker";
-import AudioScreenView from "../views/AudioScreenView";
-import { Alert } from "react-native";
-import { apiUrl } from "../../lib/api";
-import { clearAuthSession, getValidAccessToken } from "../../lib/authSession";
 
-const AudioScreen = ({ navigation }) => {
+import { startConversion, waitForConversion } from "../../lib/conversions";
+import { SessionExpiredError } from "../../lib/http";
+import { notify } from "../../lib/notify";
+import AudioScreenView from "../views/AudioScreenView";
+
+const MIME_TYPES = { mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4" };
+
+/**
+ * Grabación o selección de un audio y conversión a MusicXML.
+ * (Fuera del alcance principal del TFG: se mantiene, pero no se amplía.)
+ */
+export default function AudioScreen({ navigation }) {
   const [recording, setRecording] = useState(null);
-  const [audioUri, setAudioUri] = useState(null);
-  const [audioType, setAudioType] = useState("audio/m4a");
+  // Archivo listo para subir: { uri, name, type, file? } (file solo en web).
+  const [audio, setAudio] = useState(null);
   const [loading, setLoading] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const startRecording = async () => {
     try {
       const { status } = await Audio.requestPermissionsAsync();
       if (status !== "granted") {
-        Alert.alert(
+        notify(
           "Permiso denegado",
-          "No se otorgaron permisos de micrófono. Por favor, verifica los ajustes del dispositivo.",
-          [{ text: "OK" }]
+          "Activa el permiso de micrófono en los ajustes del dispositivo."
         );
         return;
       }
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
-      });
-      const { recording } = await Audio.Recording.createAsync({
-        android: {
-          extension: ".mp3",
-          outputFormat: Audio.RECORDING_OPTION_ANDROID_OUTPUT_FORMAT_MPEG_4,
-          audioEncoder: Audio.RECORDING_OPTION_ANDROID_AUDIO_ENCODER_AAC,
-          sampleRate: 44100,
-          numberOfChannels: 2,
-          bitRate: 128000,
-        },
-        ios: {
-          extension: ".mp3",
-          outputFormat: Audio.RECORDING_OPTION_IOS_OUTPUT_FORMAT_MPEG4AAC,
-          audioQuality: Audio.RECORDING_OPTION_IOS_AUDIO_QUALITY_MAX,
-          sampleRate: 44100,
-          numberOfChannels: 2,
-          bitRate: 128000,
-          linearPCMBitDepth: 16,
-          linearPCMIsBigEndian: false,
-          linearPCMIsFloat: false,
-        },
-      });
-      setRecording(recording);
+      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
+      const { recording: newRecording } = await Audio.Recording.createAsync(
+        Audio.RecordingOptionsPresets.HIGH_QUALITY
+      );
+      setRecording(newRecording);
     } catch (error) {
-      Alert.alert("Error", `No se pudo iniciar la grabación: ${error.message}`);
+      notify("Error", `No se pudo iniciar la grabación: ${error.message}`);
     }
   };
 
   const stopRecording = async () => {
     try {
       await recording.stopAndUnloadAsync();
-      const uri = recording.getURI();
-      setAudioUri(uri);
-      setAudioType("audio/m4a");
+      // El preset HIGH_QUALITY graba AAC en contenedor .m4a.
+      setAudio({ uri: recording.getURI(), name: `grabacion-${Date.now()}.m4a`, type: "audio/mp4" });
+    } catch {
+      notify("Error", "No se pudo detener la grabación.");
+    } finally {
       setRecording(null);
-    } catch (error) {
-      Alert.alert("Error", "No se pudo detener la grabación.");
     }
   };
 
   const pickAudioFile = async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({ type: "audio/*" });
-      if (!result.canceled) {
-        setAudioUri(result.assets[0].uri);
-        const ext = result.assets[0].name.split(".").pop().toLowerCase();
-        const mimeType =
-          ext === "mp3"
-            ? "audio/mpeg"
-            : ext === "wav"
-            ? "audio/wav"
-            : ext === "m4a"
-            ? "audio/m4a"
-            : "audio/*";
-        setAudioType(mimeType);
-      }
-    } catch (error) {
-      Alert.alert("Error", "No se pudo seleccionar el archivo.");
+    const result = await DocumentPicker.getDocumentAsync({ type: "audio/*" });
+    if (result.canceled || !result.assets?.length) {
+      return;
     }
+    const asset = result.assets[0];
+    const extension = asset.name.split(".").pop().toLowerCase();
+    setAudio({
+      uri: asset.uri,
+      name: asset.name,
+      type: asset.mimeType || MIME_TYPES[extension] || "audio/*",
+      file: asset.file,
+    });
+  };
+
+  const buildFormData = async () => {
+    const formData = new FormData();
+    if (Platform.OS === "web") {
+      // En web la grabación es una URI blob: y el archivo elegido viene como File.
+      const blob = audio.file || (await (await fetch(audio.uri)).blob());
+      formData.append("audio", blob, audio.name);
+    } else {
+      formData.append("audio", { uri: audio.uri, name: audio.name, type: audio.type });
+    }
+    return formData;
   };
 
   const uploadAudio = async () => {
-    if (!audioUri) {
-      Alert.alert("Error", "No hay archivo grabado ni seleccionado.");
+    if (!audio) {
+      notify("Graba o selecciona un audio primero.");
       return;
     }
     setLoading(true);
     try {
-      const token = await getValidAccessToken();
-      if (!token) {
-        Alert.alert("Error", "No se encontró un token de autenticación.");
-        setLoading(false);
-        return;
-      }
-      const filename =
-        audioUri
-          .split("/")
-          .pop()
-          .replace(/[^a-zA-Z0-9.-]/g, "_") || `audio-${Date.now()}.mp3`;
-      const fileType = audioType || "audio/mp3";
-      const file = await fetch(
-        //Platform.OS === "ios" ? audioUri.replace("file://", "") : 
-        audioUri
-      );
-      const blob = await file.blob();
-      const formData = new FormData();
-      formData.append("audio", blob, filename);
-      const response = await fetch(apiUrl("/upload/audio"), {
-        method: "POST",
-        body: formData,
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (response.status === 401) {
-        await clearAuthSession();
-        navigation.reset({ index: 0, routes: [{ name: "Login" }] });
-        setLoading(false);
-        return;
-      }
-
-      const result = await response.json();
-      if (response.ok && result.success) {
-        Alert.alert("Éxito", "El audio se ha convertido a MusicXML.");
+      const taskId = await startConversion("/upload/audio", await buildFormData());
+      const task = await waitForConversion(taskId, { isCancelled: () => !mountedRef.current });
+      if (task && mountedRef.current) {
+        notify("¡Audio transcrito!", "Ya puedes descargar el MusicXML desde Conversiones.");
+        setAudio(null);
         navigation.navigate("Conversions");
-      } else {
-        Alert.alert("Error", result.error || "Conversión fallida.");
       }
     } catch (error) {
-      Alert.alert("Error", `No se pudo enviar el archivo: ${error.message}`);
+      if (!(error instanceof SessionExpiredError)) {
+        notify("Error en la conversión", error.message);
+      }
+    } finally {
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
-    setLoading(false);
   };
 
   return (
     <AudioScreenView
       recording={recording}
-      audioUri={audioUri}
+      audioName={audio?.name}
       startRecording={startRecording}
       stopRecording={stopRecording}
       pickAudioFile={pickAudioFile}
@@ -152,6 +123,4 @@ const AudioScreen = ({ navigation }) => {
       uploadAudio={uploadAudio}
     />
   );
-};
-
-export default AudioScreen;
+}

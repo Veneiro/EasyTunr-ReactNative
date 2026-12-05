@@ -79,14 +79,11 @@ export default StyleSheet.create({
     width: "100%",
     maxWidth: 320,
     height: 240,
-    resizeMode: "contain",
     borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.surface,
-    borderRadius: 8,
     marginBottom: 10,
     borderWidth: 2,
     borderColor: theme.colors.primary,
-    opacity: 1,
   },
   cardTitle: {
     fontSize: 16,
@@ -165,19 +162,12 @@ export default StyleSheet.create({
     maxWidth: 860,
     height: 560,
     maxHeight: "86%",
-    resizeMode: "contain",
     borderRadius: theme.radius.md,
     backgroundColor: theme.colors.surface,
   },
-  activityIndicator: {
-    position: "absolute",
-    top: "50%",
-    left: "50%",
-    transform: [{ translateX: -20 }, { translateY: -20 }],
-  },
-    audioIconContainer: {
+  iconContainer: {
     width: "100%",
-      height: 150,
+    height: 150,
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: "#eee",
@@ -186,7 +176,14 @@ export default StyleSheet.create({
     borderWidth: 2,
     borderColor: theme.colors.primary,
   },
-  audioIcon: {
+  icon: {
     fontSize: 64,
+  },
+  nativeList: {
+    flex: 1,
+  },
+  nativeListContent: {
+    paddingBottom: 100,
+    flexGrow: 1,
   },
 });
