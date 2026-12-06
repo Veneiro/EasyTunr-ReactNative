@@ -23,13 +23,13 @@
 ### Captura y conversión
 | ID | Requisito | Estado |
 |----|-----------|--------|
-| RF-10 | Capturar una partitura con el escáner de documentos del sistema (recorte, perspectiva, varias páginas). | ⏳ (D7) |
+| RF-10 | Capturar una partitura con el escáner de documentos del sistema (recorte, perspectiva, varias páginas). | 🟡 (una página, en development build) |
 | RF-11 | Subir una foto desde la cámara o la galería. | ✅ |
 | RF-12 | Subir un PDF (también multipágina). | 🟡 (Clarity acepta PDF de varias páginas; sin probar de extremo a extremo) |
 | RF-13 | Poner nombre a la partitura al subirla. | ✅ |
 | RF-14 | Convertir la imagen a MusicXML de forma asíncrona y ver el progreso (estado y tiempo transcurrido). | ✅ |
 | RF-15 | Preprocesar en el servidor las fotos que no vienen del escáner (perspectiva, enderezado, contraste). | ⏳ |
-| RF-16 | Elegir el motor OMR (Clarity-OMR o copisteria), por configuración del servidor. | ⏳ (D8) |
+| RF-16 | Elegir el motor OMR (Clarity-OMR o copisteria), por configuración del servidor. | ✅ |
 | RF-17 | Que el estado de una conversión sobreviva a un reinicio del servidor. | ⏳ (D4) |
 
 ### Biblioteca
@@ -65,14 +65,14 @@ Conversión de audio a MusicXML (el código existente se mantiene pero no se amp
 |----|-----------|-----------|-------------------|
 | RNF-01 | Portabilidad | Una sola base de código para Android, iOS y web; el editor es un único componente web. | Mismo componente probado en web y en móvil (hecho, ver [experimentos.md](experimentos.md#e2)). |
 | RNF-02 | Rendimiento | El editor dibuja una partitura de una página en < 1 s en un móvil de gama media (con el editor ya cargado), y una edición se ve en < 300 ms. Abrir el editor por primera vez tarda < 3 s en una build de producción. | Medición en el dispositivo. ✅ en un móvil real: 64 ms de primer dibujo y 71 ms por edición (una página). Con la CPU ralentizada 4×: ~0,8 s y ~0,7 s. Primera apertura: ~20 s en desarrollo (descarga desde Metro) y ~1 s después; pendiente medir en producción. |
-| RNF-03 | Rendimiento | Una conversión de una página termina en < 60 s en CPU. | Medición en el servidor. Hoy: Clarity 166 s, copisteria 10–28 s. |
+| RNF-03 | Rendimiento | Una conversión de una página termina en < 60 s en CPU. | Medición en el servidor. ✅ con copisteria (10–28 s en E1); Clarity tarda 166 s. |
 | RNF-04 | Precisión | Medir la precisión de cada motor con un conjunto de prueba propio (F1 de notas y OMR-NED) y la mejora por captura/preprocesado. | Script `eval/evaluate.py` (semana B). |
 | RNF-05 | Usabilidad | Corregir una partitura en el editor debe ser más rápido que escribirla desde cero; SUS ≥ 70 en el estudio con usuarios. | Estudio con usuarios (semana H). |
 | RNF-06 | Seguridad | Contraseñas con bcrypt; API con JWT; cada usuario solo accede a sus partituras y tareas; errores de la API sin detalles internos. | Pruebas de la API. |
 | RNF-07 | Mantenibilidad | Arquitectura por capas (API → servicios → motores OMR); lint y formato automáticos (ESLint, Prettier, Ruff); convenciones documentadas. | CI (semana G). |
 | RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. |
 | RNF-09 | Despliegue | Backend reproducible con Docker Compose; GPU opcional. | `docker compose up` en una máquina limpia. |
-| RNF-10 | Extensibilidad | Añadir un motor OMR nuevo sin tocar la API (patrón Strategy). | Segundo motor (copisteria) añadido así. |
+| RNF-10 | Extensibilidad | Añadir un motor OMR nuevo sin tocar la API (patrón Strategy). | ✅ copisteria añadido así (`server/omr/`). |
 | RNF-11 | Licencias | Dependencias compatibles con la publicación del código (Verovio LGPL-3.0, copisteria Apache-2.0). | Revisión de licencias. |
 
 ## 4. Casos de uso principales

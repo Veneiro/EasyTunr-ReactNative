@@ -19,18 +19,18 @@ flowchart TB
   subgraph Servidor["Backend Flask (Docker)"]
     API["api/ · blueprints HTTP<br/>auth · conversions · sheets · docs"]
     SRV["services/<br/>usuarios · almacenamiento · tareas<br/>conversión de imagen y audio"]
-    OMR["omr/ · OMRPipeline<br/>(motor intercambiable, pendiente: D8)"]
+    OMR["omr/ · OMREngine<br/>(motor intercambiable, OMR_ENGINE)"]
     API --> SRV --> OMR
   end
 
   CL["Clarity-OMR<br/>(subproceso Python)"]
-  CP["copisteria<br/>(pendiente)"]
+  CP["copisteria<br/>(subproceso Python, por defecto)"]
   DB[("MongoDB<br/>usuarios + partituras")]
   FS[("Disco<br/>uploads/ · conversions/")]
 
   LIB -- "HTTPS · JSON · JWT" --> API
-  OMR --> CL
-  OMR -.-> CP
+  OMR --> CP
+  OMR -.-> CL
   SRV --> DB
   SRV --> FS
 ```
@@ -40,7 +40,7 @@ flowchart TB
 |------|---------|-----------------|
 | API | `server/api/` | Solo HTTP: validar la petición, llamar al servicio, devolver JSON. Errores siempre como `{"message": ...}`. |
 | Servicios | `server/services/` | Lógica de negocio: usuarios y partituras, guardar archivos, registro de tareas, normalizar imágenes, conversión de audio. |
-| OMR | `server/omr/` | Ejecutar el motor de reconocimiento como subproceso y traducir sus errores (`OMRError`). |
+| OMR | `server/omr/` | Motores intercambiables (copisteria, Clarity) detrás de `OMREngine`: los ejecuta como subproceso y traduce sus errores (`OMRError`). |
 | Infraestructura | `server/extensions.py`, `config.py` | Mongo, bcrypt, JWT, configuración desde `.env`. |
 
 ### Cliente
@@ -94,7 +94,7 @@ flowchart LR
     NAV["Navegador<br/>(versión web)"]
     subgraph WSL["WSL 2 · Ubuntu"]
       subgraph DC["Docker Compose"]
-        S["easytunr-server<br/>Gunicorn + Flask + Clarity<br/>:5000"]
+        S["easytunr-server<br/>Gunicorn + Flask + copisteria/Clarity<br/>:5000"]
         M[("easytunr-mongo<br/>mongo:7")]
       end
     end
@@ -158,7 +158,7 @@ Especificación completa en `/docs` (Swagger UI) y `/openapi.json`.
 | PUT | `/sheets/<sheet_key>/musicxml` | *Pendiente:* guardar versión corregida. |
 
 ## 6. Patrones y decisiones de diseño
-- **Strategy** para los motores OMR (Clarity, copisteria) detrás de `OMRPipeline` (pendiente, D8).
+- **Strategy** para los motores OMR: `OMREngine` con `CopisteriaEngine` y `ClarityEngine`, elegidos con `OMR_ENGINE` (D8).
 - **Command** para deshacer/rehacer en el editor (pendiente).
 - **Fuente de verdad única en el editor:** el DOM del MusicXML; Verovio solo dibuja. Así el formato que se guarda y se exporta es el mismo que se edita.
 - **Proceso asíncrono con sondeo** (`202` + `task_id` + `GET` de estado) en vez de mantener abierta la petición durante la conversión.

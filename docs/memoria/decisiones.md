@@ -70,8 +70,13 @@
 
 <a id="d8"></a>
 ## D8 · Motor OMR intercambiable: Clarity-OMR y copisteria
-- **Fecha:** 5 dic 2026 · **Estado:** decidida ([E1](experimentos.md#e1)); el motor por defecto se elegirá con la comparativa de la semana H.
+- **Fecha:** 5 dic 2026 · **Estado:** implementada el 6 dic ([E1](experimentos.md#e1), [E3](experimentos.md#e3)). Por defecto, copisteria con el detector 2m; se revisará con la comparativa de la semana H.
 - **Contexto:** Clarity-OMR funciona pero es lento en CPU (166 s por página) y no da posiciones de las notas. copisteria (el motor bajo el escáner de la app Aria) es mucho más rápido y da caja y confianza por símbolo.
 - **Decisión:** los dos motores detrás de una misma interfaz (patrón Strategy), elegibles por configuración.
 - **Motivo:** en E1 tienen errores distintos: Clarity falla el compás, y copisteria se deja notas en algunos compases. Compararlos con métricas es en sí un resultado del TFG, y las coordenadas de copisteria permiten las funciones RF-39 y RF-40.
-- **Consecuencias:** hay que definir la interfaz común (entrada imagen/PDF → MusicXML + metadatos opcionales: cajas y confianza) y guardar qué motor generó cada partitura.
+- **Implementación:** `server/omr/` con una interfaz `OMREngine` (`transcribe(ruta) → OMRResult` con el MusicXML y archivos extra opcionales), `ClarityEngine` y `CopisteriaEngine`. Se elige con `OMR_ENGINE`. Los dos se ejecutan como subprocesos, de uno en uno. Cada partitura guarda el motor que la generó y, con copisteria, el `reading.json`.
+- **Consecuencias:**
+  - copisteria exige Python ≥ 3.12, así que la imagen del servidor pasó de 3.11 a 3.12.
+  - copisteria se instala en la imagen fijado a un commit, con sus pesos (~120 MB).
+  - De los PDF, copisteria solo transcribe la primera página (unir páginas queda pendiente).
+  - Ya no hay que copiar a mano pesos para el motor por defecto (los de Clarity siguen haciendo falta si se usa).

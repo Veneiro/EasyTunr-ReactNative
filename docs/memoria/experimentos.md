@@ -81,8 +81,42 @@
 
 **Para repetirlo:** el componente es `screens/components/ScoreView.dom.js`; la página comparativa se puede rehacer con los dos paquetes de npm y el MusicXML de E1.
 
+<a id="e3"></a>
+## E3 · Primera prueba real de extremo a extremo con el móvil (6 dic 2026)
+
+**Objetivo:** comprobar el flujo completo, del móvil al servidor, con copisteria integrado (D8) y el escáner de documentos (D7).
+
+**Qué se probó:**
+- App en development build (Android, SDK 58), botón «Escanear documento» (ML Kit Document Scanner).
+- Servidor en Docker con `OMR_ENGINE=copisteria` y detector 2m, en CPU.
+
+**Entrada:** *Cumbias*, partitura real plastificada, fotografiada en apaisado. Tiene brillos, un trozo de celo sobre el sistema 5 y anotaciones en rojo (casillas, D.S.). ~57 compases en 2/4, con repeticiones, casillas 1ª/2ª, segno/D.S. y tresillos. Imagen normalizada a 3500×2625 px.
+
+**Resultados:**
+
+| | Partitura | copisteria (2m) |
+|---|---|---|
+| Tiempo percibido en el móvil | — | mucho menor que Clarity (sin cronometrar) |
+| Compases | ~57 | 61 (4 de más) |
+| Compás | 2/4 impreso | ❌ no leyó la indicación impresa: lo deduce (2/4, confianza 0,65) y lo escribe oculto (`print-object="no"`); en MuseScore aparece como 2/2 |
+| Armadura | 1 sostenido | ✅ |
+| Repeticiones | 3 | 3 ✅ |
+| Casillas | 1ª y 2ª | solo la 2ª |
+| Tresillos | 4 | detecta algunos (`tuplet_3` ×2, `tupletNum` ×4) |
+| Segno / D.S. | sí | segno detectado pero no escrito; D.S. no |
+| Compases sin sentido | — | 3–4 en mitad de la partitura (según el usuario, al abrirla en MuseScore) |
+
+- **Notas:** según el usuario, mayoritariamente correctas.
+- **Confianza:** de los 15 símbolos con confianza < 0,6 en `reading.json`, 9 son barras de compás (`measure`, p = 0,00–0,20). Coinciden en número con los compases que sobran y sin sentido, y probablemente salen del celo y de las líneas rojas.
+
+**Conclusiones:**
+- El flujo móvil → servidor → MusicXML funciona con un motor rápido.
+- Los errores se concentran en la estructura (indicación de compás, barras falsas, indicaciones de texto), no en las notas.
+- Cuando el motor no lee el compás, el editor debería pedírselo al usuario en vez de aceptar uno deducido y oculto.
+- **La confianza por símbolo señala los errores:** respalda RF-40 (resaltar lo dudoso en el editor) y una posible regla de limpieza (descartar barras con confianza muy baja), que habría que medir con E4.
+
 ## Pendientes
-- **E3** · Precisión con el conjunto de prueba (F1 de notas + OMR-NED) por motor (semana B y semana H).
-- **E4** · A/B de captura: foto sin tratar, escáner de documentos y preprocesado OpenCV, por condición: plana, inclinada, poca luz, curvada (semana F–G).
-- **E5** · Comparativa con otras herramientas (Aria/ScoreScanner, Audiveris…) (semana H).
-- **E6** · Estudio con usuarios: tiempo de corrección y SUS (semana H).
+- **E4** · Precisión con el conjunto de prueba (F1 de notas + OMR-NED) por motor (semana B y semana H).
+- **E5** · A/B de captura: foto sin tratar, escáner de documentos y preprocesado OpenCV, por condición: plana, inclinada, poca luz, curvada (semana F–G).
+- **E6** · Comparativa con otras herramientas (Aria/ScoreScanner, Audiveris…) (semana H).
+- **E7** · Estudio con usuarios: tiempo de corrección y SUS (semana H).
