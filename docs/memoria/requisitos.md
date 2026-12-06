@@ -70,7 +70,7 @@ Conversión de audio a MusicXML (el código existente se mantiene pero no se amp
 | RNF-05 | Usabilidad | Corregir una partitura en el editor debe ser más rápido que escribirla desde cero; SUS ≥ 70 en el estudio con usuarios. | Estudio con usuarios (semana H). |
 | RNF-06 | Seguridad | Contraseñas con bcrypt; API con JWT; cada usuario solo accede a sus partituras y tareas; errores de la API sin detalles internos. | Pruebas de la API. |
 | RNF-07 | Mantenibilidad | Arquitectura por capas (API → servicios → motores OMR); lint y formato automáticos (ESLint, Prettier, Ruff); convenciones documentadas. | CI (semana G). |
-| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. 🟡 Modelo del editor, modo escritura, atajos y deshacer/rehacer con Jest (119 pruebas); faltan el backend y la CI. |
+| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. 🟡 Modelo del editor, modo escritura, atajos y deshacer/rehacer con Jest (129 pruebas); faltan el backend y la CI. |
 | RNF-09 | Despliegue | Backend reproducible con Docker Compose; GPU opcional. | `docker compose up` en una máquina limpia. |
 | RNF-10 | Extensibilidad | Añadir un motor OMR nuevo sin tocar la API (patrón Strategy). | ✅ copisteria añadido así (`server/omr/`). |
 | RNF-11 | Licencias | Dependencias compatibles con la publicación del código (Verovio LGPL-3.0, copisteria Apache-2.0). | Revisión de licencias. |

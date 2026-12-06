@@ -36,6 +36,7 @@ export default function EditorScreenView({
     <View style={styles.editor}>
       <ScoreView
         musicxml={score.musicxml}
+        original={score.original_musicxml}
         confidence={score.confidence}
         onSave={onSave}
         onEvent={onEditorEvent}

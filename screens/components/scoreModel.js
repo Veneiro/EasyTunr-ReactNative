@@ -306,6 +306,128 @@ export function repairBeams(measure) {
   }
 }
 
+/**
+ * Duración de un grupo de barras de unión, en divisiones: la parte del compás
+ * (negra en 2/4, 3/4, 4/4…) o, en los compases compuestos (3/8, 6/8, 9/8,
+ * 12/8…), la parte con puntillo (tres corcheas).
+ */
+function beamGroupLength(measure) {
+  const divisions = Number(attributeAt(measure, "divisions")) || 1;
+  const time = timeAt(measure);
+  if (!time) return divisions;
+  const unit = (divisions * 4) / time.beatType;
+  return time.beatType >= 8 && time.beats % 3 === 0 ? unit * 3 : unit;
+}
+
+/** Escribe las barras de unión de un grupo de notas (corcheas o menores) desde cero. */
+function writeBeams(group) {
+  group.forEach((n) => n.querySelectorAll(":scope > beam").forEach((b) => b.remove()));
+  const levels = group.map((n) => BEAM_LEVELS[child(n, "type")?.textContent] || 0);
+  for (let level = 1; level <= 4; level++) {
+    let i = 0;
+    while (i < group.length) {
+      if (levels[i] < level) {
+        i++;
+        continue;
+      }
+      let end = i;
+      while (end + 1 < group.length && levels[end + 1] >= level) end++;
+      for (let k = i; k <= end; k++) {
+        let value;
+        if (i === end) {
+          // Una sola nota con esta barra: medio corchete hacia la nota de al lado.
+          value = level === 1 ? null : k === 0 ? "forward hook" : "backward hook";
+        } else {
+          value = k === i ? "begin" : k === end ? "end" : "continue";
+        }
+        if (!value) continue;
+        const beam = element(group[k], "beam", value);
+        beam.setAttribute("number", level);
+        insertInOrder(group[k], beam);
+      }
+      i = end + 1;
+    }
+  }
+}
+
+/**
+ * Une con barras las corcheas (y figuras menores) de cada parte del compás, como
+ * hace MuseScore al escribir: los silencios y el relleno cortan el grupo. Solo se
+ * rehacen los grupos con alguna nota sin barra (las notas nuevas o cambiadas);
+ * los que ya estaban unidos (lo que leyó el OMR) se dejan como están.
+ */
+export function autoBeam(measure) {
+  const length = beamGroupLength(measure);
+  const voices = {};
+  let position = 0;
+  for (const el of measure.children) {
+    const duration = Number(child(el, "duration")?.textContent || 0);
+    if (el.tagName === "note") {
+      if (child(el, "grace") || child(el, "chord")) continue;
+      (voices[voiceOf(el)] ||= []).push({ el, onset: position });
+      position += duration;
+    } else if (el.tagName === "backup") {
+      position -= duration;
+    } else if (el.tagName === "forward") {
+      position += duration;
+      Object.values(voices).forEach((list) => list.push({ el: null, onset: position }));
+    }
+  }
+  const beamable = (el) => el && child(el, "pitch") && BEAM_LEVELS[child(el, "type")?.textContent];
+  const hasBeam = (el) =>
+    !!el.querySelector(':scope > beam:not([number]), :scope > beam[number="1"]');
+  for (const list of Object.values(voices)) {
+    let group = [];
+    let groupIndex = null;
+    const close = () => {
+      if (group.length >= 2 && group.some((n) => !hasBeam(n))) writeBeams(group);
+      group = [];
+    };
+    for (const { el, onset } of list) {
+      if (!beamable(el)) {
+        close();
+        continue;
+      }
+      const index = Math.floor(onset / length);
+      if (group.length && index !== groupIndex) close();
+      groupIndex = index;
+      group.push(el);
+    }
+    close();
+  }
+  repairBeams(measure);
+}
+
+/**
+ * Tras alargar una nota, gasta en su voz el relleno invisible del OMR que haya
+ * detrás (hasta `amount` divisiones): era el hueco que dejó la figura mal leída,
+ * así que el compás vuelve a durar lo que debe en vez de pasarse.
+ */
+function absorbPadding(lastEl, amount) {
+  const measure = lastEl.closest("measure");
+  const voice = voiceOf(lastEl);
+  const singleVoice = !measure.querySelector(":scope > backup");
+  let left = amount;
+  for (let el = lastEl.nextElementSibling; el && left > 0;) {
+    const next = el.nextElementSibling;
+    const padding =
+      (el.tagName === "forward" && (child(el, "voice") ? voiceOf(el) === voice : singleVoice)) ||
+      (isHiddenRest(el) && voiceOf(el) === voice);
+    if (padding) {
+      const duration = child(el, "duration");
+      const value = Number(duration.textContent);
+      if (value <= left) {
+        el.remove();
+      } else {
+        duration.textContent = String(value - left);
+        el.querySelectorAll(":scope > type, :scope > dot").forEach((t) => t.remove());
+      }
+      left -= Math.min(value, left);
+    }
+    el = next;
+  }
+}
+
 /** Multiplica las divisiones de la parte (y todas sus duraciones) por `factor`. */
 export function rescaleDivisions(part, factor) {
   part
@@ -397,9 +519,13 @@ export function setDuration(noteEl, type, dots = 0) {
   }
   const measure = noteEl.closest("measure");
   const quarters = dottedQuarters(type, dots);
+  const previousQuarters =
+    Number(child(head, "duration")?.textContent || 0) /
+    (Number(attributeAt(measure, "divisions")) || 1);
   const factor = divisionsFactor(measure, quarters);
   if (factor > 1) rescaleDivisions(measure.parentNode, factor);
-  const units = quarters * Number(attributeAt(measure, "divisions"));
+  const divisions = Number(attributeAt(measure, "divisions"));
+  const units = quarters * divisions;
 
   for (const n of group) {
     let duration = child(n, "duration");
@@ -422,7 +548,10 @@ export function setDuration(noteEl, type, dots = 0) {
       if (Number(beam.getAttribute("number") || 1) > (BEAM_LEVELS[type] || 0)) beam.remove();
     });
   }
+  const grown = Math.round((quarters - previousQuarters) * divisions);
+  if (grown > 0) absorbPadding(group.at(-1), grown);
   repairBeams(measure);
+  autoBeam(measure);
   return true;
 }
 
@@ -505,6 +634,7 @@ export function removeWithTime(noteEl) {
   adjustFollowingBackup(group.at(-1), -duration);
   group.forEach((n) => n.remove());
   repairBeams(measure);
+  autoBeam(measure);
   refreshAccidentals(measure);
   return neighbour?.getAttribute("id") ?? null;
 }
@@ -775,6 +905,47 @@ export function measureLengthChecks(xmlDoc) {
     });
   }
   return checks;
+}
+
+/**
+ * Firma del contenido musical de cada compás (en todas las partes), por número:
+ * alturas, figuras, silencios y relleno, con las duraciones en negras para que
+ * no cambie al multiplicarse las divisiones. Sirve para saber qué compases ha
+ * corregido el usuario respecto a lo que se abrió.
+ */
+export function measureSignatures(xmlDoc) {
+  const signatures = new Map();
+  for (const part of xmlDoc.querySelectorAll("part")) {
+    for (const measure of measuresOf(part)) {
+      const divisions = Number(attributeAt(measure, "divisions")) || 1;
+      const quarters = (el) => Number(child(el, "duration")?.textContent || 0) / divisions;
+      const items = [...measure.children].map((el) => {
+        if (el.tagName === "backup" || el.tagName === "forward")
+          return `${el.tagName}:${quarters(el)}`;
+        if (el.tagName !== "note") return "";
+        const pitch = child(el, "pitch");
+        const name = pitch
+          ? `${child(pitch, "step").textContent}${child(pitch, "alter")?.textContent || ""}${child(pitch, "octave").textContent}`
+          : isHiddenRest(el)
+            ? "hidden"
+            : "r";
+        return [
+          child(el, "chord") ? "+" : "",
+          name,
+          quarters(el),
+          child(el, "type")?.textContent || "",
+          el.querySelectorAll(":scope > dot").length,
+          voiceOf(el),
+          el.querySelector(':scope > tie[type="start"]') ? "~" : "",
+        ].join(":");
+      });
+      const number = measure.getAttribute("number");
+      const previous = signatures.get(number);
+      const signature = items.filter(Boolean).join(" ");
+      signatures.set(number, previous == null ? signature : `${previous} | ${signature}`);
+    }
+  }
+  return signatures;
 }
 
 /**

@@ -75,7 +75,12 @@ def delete_sheet(sheet_key):
 @sheets_bp.get("/sheets/<sheet_key>/score")
 @jwt_required()
 def get_score(sheet_key):
-    """MusicXML vigente de la partitura (la última versión guardada o la salida del OMR), para el editor."""
+    """MusicXML vigente de la partitura (la última versión guardada o la salida del OMR), para el editor.
+
+    Si hay versiones guardadas, devuelve también la salida original del OMR: el
+    editor la compara con la vigente para saber qué compases ya se han corregido
+    (en esos ya no avisa de las dudas del motor, que se refieren a lo que leyó).
+    """
     _, _, sheet = _find_sheet_by_key(sheet_key)
     conversions = current_app.config["CONVERSIONS_FOLDER"]
     filename = current_musicxml_file(sheet)
@@ -84,6 +89,10 @@ def get_score(sheet_key):
         return jsonify({"message": "El MusicXML de esta partitura ya no existe en el servidor."}), 404
     try:
         musicxml = read_musicxml(path)
+        original = None
+        if filename != sheet.get("musicxml") and sheet.get("musicxml"):
+            original_path = os.path.join(conversions, sheet["musicxml"])
+            original = read_musicxml(original_path) if os.path.isfile(original_path) else None
     except (ScoreError, UnicodeDecodeError, OSError):
         return jsonify({"message": "No se pudo leer el MusicXML de esta partitura."}), 500
     return jsonify(
@@ -93,6 +102,7 @@ def get_score(sheet_key):
             "engine": sheet.get("engine"),
             "version": current_version(sheet),
             "musicxml": musicxml,
+            "original_musicxml": original,
             "confidence": read_confidence(sheet, conversions),
             "image": _page_image_path(sheet),
         }

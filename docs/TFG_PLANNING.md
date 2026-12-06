@@ -133,7 +133,7 @@
 - [x] Deshacer/rehacer (patrón Command).
 - [x] Guardar versión en backend (`PUT /sheets/<key>/musicxml`, historial de versiones) **sin pisar la salida original del OMR** (hace falta para las métricas y para medir cuánto corrige el usuario).
 - [ ] Exportar MusicXML / MIDI / PDF (en móvil, compartir).
-- [x] Pruebas unitarias del modelo del editor y de undo/redo (Jest). *(119 pruebas; se irán añadiendo con cada edición nueva)*
+- [x] Pruebas unitarias del modelo del editor y de undo/redo (Jest). *(129 pruebas; se irán añadiendo con cada edición nueva)*
 - [ ] Memoria: capítulos de análisis y diseño.
 
 ### Semanas F–G · 9 – 18 ene — Móvil, preprocesado y calidad
@@ -242,3 +242,9 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
   - Prueba en navegador sin cabeza del recorrido completo (escribir, acorde, insertar, deshacer), sin errores.
   - Pruebas: 119 con Jest.
   - Siguiente: probarlo en el móvil; exportar (MusicXML/MIDI/PDF), o el conjunto de prueba y las métricas (semana B, con retraso).
+- **2026-12-06** · Arreglos del editor tras probarlo:
+  - **Barras de unión automáticas** al escribir corcheas o figuras menores, por partes del compás como en MuseScore. Los grupos que ya traía el OMR no se tocan.
+  - **Corregir una figura mal leída** gasta el relleno invisible de detrás, así que el compás deja de avisar en vez de pasar a «sobra».
+  - **Los compases corregidos** dejan de mostrar las dudas del motor, también tras guardar y volver a abrir: se comparan con la salida original del OMR, que ahora devuelve `GET /sheets/<key>/score`. Las comprobaciones de duración se hacen sobre la versión actual.
+  - Pruebas: 129 con Jest; el endpoint, comprobado con el cliente de pruebas de Flask dentro del contenedor, y en el navegador cuatro corcheas escritas salen unidas de dos en dos.
+  - Siguiente: probarlo en el móvil; exportar o la evaluación (semana B).

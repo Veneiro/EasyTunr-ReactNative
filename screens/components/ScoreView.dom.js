@@ -21,6 +21,10 @@
  *   `{ ok, message }`. Sin ella no se muestra el botón de guardar.
  * - confidence: confianza por compás del motor OMR (opcional, ver scoreConfidence.js):
  *   los compases dudosos se sombrean y se explican al tocarlos.
+ * - original: salida original del OMR, si `musicxml` es una versión corregida. Los
+ *   compases que ya no son como los leyó el OMR cuentan como corregidos y no avisan
+ *   de las dudas del motor (también tras guardar y volver a abrir). Sin ella, la
+ *   referencia es el propio `musicxml`.
  * - preload: solo carga Verovio, sin dibujar nada (para precargar el editor).
  *
  * Eventos de carga (por onEvent): "loading" (empieza a cargar Verovio), "ready"
@@ -60,6 +64,7 @@ import {
   hasTieStart,
   keyAlterOf,
   measureLengthChecks,
+  measureSignatures,
   mergeMeasureWithNext,
   parseScore,
   removeWithTime,
@@ -267,7 +272,7 @@ function useRefState(initial) {
   return [value, set, ref];
 }
 
-export default function ScoreView({ musicxml, onEvent, onSave, confidence, preload }) {
+export default function ScoreView({ musicxml, original, onEvent, onSave, confidence, preload }) {
   const containerRef = useRef(null);
   const xmlDocRef = useRef(null);
   const toolkitRef = useRef(null);
@@ -304,6 +309,8 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
   const confidenceKey = JSON.stringify(confidence ?? null);
   const engineDoubts = useMemo(() => measureDoubts(JSON.parse(confidenceKey)), [confidenceKey]);
   const engineDoubtsRef = useRef(engineDoubts);
+  // Contenido de cada compás tal como lo leyó el OMR: los que cambien están corregidos.
+  const originalSignaturesRef = useRef(new Map());
   // Avisos de cada compás (confianza del motor + duración), recalculados en cada dibujo.
   const doubtsRef = useRef(new Map());
   const [doubts, setDoubts] = useState(() => new Map());
@@ -362,10 +369,17 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
     container.innerHTML = svg;
     const mapped = tagRenderedNotes(container, xmlDocRef.current);
     const xmlDoc = xmlDocRef.current;
+    const original = originalSignaturesRef.current;
+    const edited = new Set(
+      [...measureSignatures(xmlDoc)]
+        .filter(([number, signature]) => original.get(number) !== signature)
+        .map(([number]) => number)
+    );
     doubtsRef.current = combineDoubts(
       scoreMeasures(xmlDoc).map((measure) => measure.getAttribute("number")),
       engineDoubtsRef.current,
-      measureLengthChecks(xmlDoc)
+      measureLengthChecks(xmlDoc),
+      edited
     );
     markDoubtfulMeasures(container, xmlDoc, doubtsRef.current);
     if (selectedRef.current) {
@@ -410,6 +424,14 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
         toolkitRef.current = toolkit;
         const xmlDoc = parseScore(musicxml);
         xmlDocRef.current = xmlDoc;
+        originalSignaturesRef.current = measureSignatures(xmlDoc);
+        if (original) {
+          try {
+            originalSignaturesRef.current = measureSignatures(parseScore(original));
+          } catch {
+            // Si el original no se puede leer, la referencia es la versión abierta.
+          }
+        }
         historyRef.current = new EditHistory();
         selectedRef.current = null;
         cursorRef.current = null;
@@ -431,7 +453,7 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
       cancelled = true;
     };
     // Solo se recarga si cambia el contenido del MusicXML (los strings se comparan por valor).
-  }, [musicxml, afterChange, report, setInputMode, setInsertMode]);
+  }, [musicxml, original, afterChange, report, setInputMode, setInsertMode]);
 
   // Si la confianza llega o cambia después del MusicXML, se vuelve a dibujar para sombrear.
   useEffect(() => {

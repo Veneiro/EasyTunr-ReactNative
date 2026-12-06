@@ -66,16 +66,19 @@ export function measureDoubts(confidence) {
 /**
  * Avisos de cada compás, en el orden de `numbers`: une las dudas del motor
  * (`measureDoubts`) con la comprobación de duración (`measureLengthChecks`).
+ * En los compases de `edited` (los que el usuario ya ha corregido) no se avisa
+ * de las dudas del motor: se referían a lo que leyó el OMR, que ya no está. La
+ * comprobación de duración se sigue haciendo porque mira lo que hay ahora.
  *
  * Devuelve `Map<número, { level, reasons[] }>`; `level` es el aviso más grave:
  * "length" (la duración no cuadra), "bar" (barra dudosa) o "symbols".
  * Si un compás ya dura lo que pide la indicación de compás, su barra dudosa no
  * se avisa: lo más probable es que fuera buena (o que ya se haya corregido).
  */
-export function combineDoubts(numbers, doubts, lengthChecks) {
+export function combineDoubts(numbers, doubts, lengthChecks, edited = new Set()) {
   const combined = new Map();
   for (const number of numbers) {
-    const doubt = doubts.get(number);
+    const doubt = edited.has(number) ? null : doubts.get(number);
     const length = lengthChecks.get(number);
     const reasons = [];
     let level = null;

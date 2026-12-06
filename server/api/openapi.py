@@ -98,6 +98,11 @@ OPENAPI_SPEC = {
                     "engine": {"type": "string"},
                     "version": {"type": "integer", "description": "0 = salida del OMR; 1..n = versiones guardadas"},
                     "musicxml": {"type": "string"},
+                    "original_musicxml": {
+                        "type": "string",
+                        "nullable": True,
+                        "description": "Salida original del OMR si hay versiones guardadas (null si version = 0)",
+                    },
                     "confidence": {
                         "type": "object",
                         "nullable": True,

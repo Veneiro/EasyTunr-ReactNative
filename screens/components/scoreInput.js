@@ -21,6 +21,7 @@ import {
   NOTE_TYPES,
   adjustFollowingBackup,
   attributeAt,
+  autoBeam,
   child,
   chordGroup,
   divisionsFactor,
@@ -461,6 +462,7 @@ export function writeAtCursor(
   if (grown) adjustFollowingBackup(last, grown);
 
   repairBeams(measure);
+  autoBeam(measure);
   refreshAccidentals(measure);
 
   // El cursor avanza; al llenar el compás pasa al siguiente.
