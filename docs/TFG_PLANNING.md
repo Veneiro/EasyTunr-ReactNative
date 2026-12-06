@@ -29,7 +29,7 @@
 - Preprocesado de imagen en el servidor con OpenCV (perspectiva, enderezado, contraste) para fotos que no vienen del escáner (galería, web).
 - Procesamiento asíncrono con estado de la tarea persistente.
 - Biblioteca de partituras del usuario (ya existe: listar, ordenar, borrar).
-- **Editor de corrección**, un único componente web (Verovio u OSMD) usado en la web directamente y en la app con *DOM components* de Expo:
+- **Editor de corrección**, un único componente web (Verovio) usado en la web directamente y en la app con *DOM components* de Expo:
   - Seleccionar nota/silencio → cambiar altura, duración, alteración; borrar/insertar.
   - Cambiar armadura y compás.
   - Deshacer/rehacer.
@@ -58,17 +58,18 @@
 |---|----------|-----------|--------|
 | D1 | Plataforma | Expo (React Native): app móvil para captura y revisión + web para corrección cómoda; editor compartido como componente web (DOM component en nativo). Se descartó migrar a React + Vite porque el móvil es el eje central (5 dic). | ✅ decidido · ⏳ comentar con tutor |
 | D2 | Audio → MusicXML | Congelado, trabajo futuro | ⏳ confirmar con tutor |
-| D3 | Librería de dibujo del editor | Verovio (toolkit WASM) vs OSMD → prueba rápida en web **y dentro de la app en un móvil real** | ⏳ |
+| D3 | Librería de dibujo del editor | **Verovio** (toolkit WASM). El MusicXML (DOM) es la fuente de verdad; Verovio solo dibuja. Frente a OSMD: arranca el doble de rápido en móvil, se lee mejor en pantalla estrecha y da la temporización MIDI (para reproducir y resaltar). Como contrapartida pesa más (2,4 MB comprimido frente a 0,39 MB) y es LGPL-3.0. | ✅ decidido (6 dic, probado en web y en un móvil real) |
 | D4 | Cola de tareas | Persistir estado en Mongo (+ hilo/ThreadPool) o RQ+Redis | ⏳ |
 | D5 | Métrica de precisión | F1 a nivel de nota (altura+duración) por compás; opcional TEDn / musicdiff | ⏳ |
 | D6 | Metodología | Scrum con sprints de 1–2 semanas + GitHub Projects | ⏳ |
 | D7 | Captura en móvil | Escáner de documentos nativo mediante plugin (p. ej. `react-native-document-scanner-plugin`) → requiere development build, no Expo Go | ⏳ prueba rápida |
+| D8 | Motor OMR | Motor intercambiable detrás de `omr/` (patrón Strategy): **Clarity-OMR** y **copisteria** (KobiMusic, Python, Apache-2.0, modelos copista-2m/28m). Se elige el motor por defecto según la comparativa con el conjunto de prueba. | ✅ copisteria probado (§8, 5 dic); motor por defecto según la comparativa de la semana H |
 
 ---
 
 ## 4. Estado actual del proyecto (5 dic 2026)
 
-- **Frontend**: Expo SDK 55 / React Native 0.83 / react-native-web. Pantallas: Login, Register, Home, Audio, PhotoConverter, Conversions. Código dividido en `screens/js` (lógica), `screens/views` (render), `screens/styles`; utilidades en `lib/`.
+- **Frontend**: Expo SDK 58 / React Native 0.88 / React 19.3 / react-native-web. Pantallas: Login, Register, Home, Audio, PhotoConverter, Conversions. Código dividido en `screens/js` (lógica), `screens/views` (render), `screens/styles`; utilidades en `lib/`.
 - **Backend**: Flask con app factory y blueprints (`server/api/`), lógica en `server/services/`, JWT, MongoDB (archivos en disco, `server/uploads/`), Swagger en `/docs`.
 - **OMR**: Clarity-OMR en `server/clarity/` (pesos `yolo.pt` + `model.safetensors`, ignorados en git), llamado desde `omr/pipeline.py`. Preprocesado actual: solo rotación EXIF + redimensionar a ≤3500 px. La imagen original (normalizada a PNG) se conserva.
 - **Docker**: `docker-compose.yml` (+ `docker-compose.gpu.yml` para NVIDIA). Scripts `wsl-*.sh`.
@@ -86,7 +87,9 @@
 - [ ] Descarga del MusicXML solo en web (en nativo muestra un aviso) → en móvil, compartir/guardar con `expo-sharing`.
 
 ### Referencias del estado del arte a revisar
-- **Aria** (https://github.com/hdi200/aria): lector/editor de partituras para iOS/Android (SwiftUI + motor de MuseScore, GPL v3) con escáner OMR en beta. El reconocimiento es en el dispositivo (paquete privado `ScannerCore`, modelos "copisteria" + PaddleOCR con ONNX Runtime) y no publica métricas de precisión. Útil como **rival en la comparativa** y como referencia de captura (escáner de documentos del sistema).
+- **Aria** (https://github.com/hdi200/aria): lector/editor de partituras para iOS/Android (SwiftUI + motor de MuseScore, GPL v3) con escáner OMR en beta. El reconocimiento es en el dispositivo y no publica métricas de precisión. Útil como **rival en la comparativa** y como referencia de captura (escáner de documentos del sistema).
+- **ScoreScanner** (https://github.com/hdi200/ScoreScanner): el escáner de Aria. Paquete Swift (GPL-3.0) que recorta y endereza la foto, lee las notas con copista-2m (ONNX), los acordes y textos con PaddleOCR, y genera MusicXML más la posición de cada compás en la página. No reutilizable directamente (Swift + GPL), pero buena referencia de diseño.
+- **copisteria** (https://github.com/kobimusic/copisteria): el motor que hay debajo de ScoreScanner. Python + PyTorch, Apache-2.0 (código y pesos). Imagen/PDF → MusicXML + `reading.json` con caja y confianza por símbolo. Modelos copista-2m (16 MB, ~5 s/página en CPU) y copista-28m. Métricas publicadas (OMR-NED, propias del autor): ~11 % de error en cuartetos escaneados, ~17 % en lieder, 31–38 % en piano; mejor que Audiveris y homr en sus pruebas. Entrenado y evaluado con escaneos, no con fotos de móvil. **Candidato a segundo motor (D8).**
 - Audiveris, oemer, homr, Clarity-OMR, SMT (OMR); MuseScore (importación de PDF), Flat.io, Noteflight (editores).
 
 ---
@@ -98,9 +101,10 @@
 ### ~~S1 · 18–24 nov — Alcance y análisis~~ → movido a la semana A
 
 ### Semana A · 5–11 dic — Asegurar la base y decisiones técnicas
-- [ ] Probar una conversión real con Clarity (web) y hacer commit de la limpieza (rama nueva).
-- [ ] Prueba rápida del editor: Verovio vs OSMD dibujando un MusicXML real de Clarity y seleccionando una nota, **en web y dentro de la app (DOM component) en un móvil real** → decidir D3.
-- [ ] Comprobar si Clarity da coordenadas o confianza por símbolo (para lo que te diferencia 1 y 2).
+- [x] Probar una conversión real con Clarity (web) y hacer commit de la limpieza (rama nueva).
+- [x] Prueba rápida del editor: Verovio vs OSMD dibujando un MusicXML real de Clarity y seleccionando una nota, **en web y dentro de la app (DOM component) en un móvil real** → decidir D3.
+- [x] Comprobar si Clarity da coordenadas o confianza por símbolo (para lo que te diferencia 1 y 2).
+- [x] Prueba rápida de **copisteria** (2m y 28m) en Docker con las mismas partituras que Clarity: calidad, tiempo, y formato de `reading.json` (cajas/confianza por símbolo, compás) → D8.
 - [ ] Prueba rápida del escáner de documentos nativo en un development build (D7).
 - [ ] Borrador de requisitos (RF, RNF, casos de uso / historias de usuario) y diagrama de arquitectura (componentes + despliegue).
 - [ ] Reunión con tutor: alcance (§2), D1, D2, D6 y **fechas de depósito y defensa**.
@@ -112,16 +116,17 @@
 - [ ] PDF multipágina: progreso por página y unir el resultado.
 - [ ] Manejo de errores y mensajes claros al usuario.
 - [ ] **Conjunto de prueba**: 20–40 páginas (fotos reales en distintas condiciones + PDFs limpios) con su partitura de referencia (MuseScore/IMSLP). Guardar en `eval/dataset/` (o fuera del repo si pesa).
-- [ ] **Script de métricas** `eval/evaluate.py`: compara MusicXML predicho vs referencia → F1 de notas, tasa de error. Obtener la **precisión de partida**.
+- [ ] **Script de métricas** `eval/evaluate.py`: compara MusicXML predicho vs referencia → F1 de notas y **OMR-NED** (la métrica de copisteria, para que los números sean comparables). Obtener la **precisión de partida** de cada motor.
+- [ ] Motor OMR intercambiable en `omr/` (Clarity + copisteria, elegible por configuración) si la prueba rápida de copisteria sale bien (D8).
 - [ ] Memoria: empezar estado del arte (OMR, formatos MusicXML/MEI, editores, Aria).
 
 ### Semanas C–E · 19 dic – 8 ene (Navidad, ritmo algo menor) — Editor mínimo
 - [ ] Componente editor (web) con la librería elegida, integrado en web y en la app.
-- [ ] Modelo interno editable (MusicXML ↔ estructura JS, o MEI si se usa Verovio).
+- [ ] Modelo interno editable sobre el DOM del MusicXML (ids propios por nota; Verovio no conserva los del MusicXML, se emparejan por compás/voz/orden). Redibujar solo la página visible (redibujar todo cuesta ~0,7 s en un móvil lento).
 - [ ] Selección de nota/silencio con ratón, teclado (flechas, ↑↓ altura, 1–7 duración, Supr) y toque.
 - [ ] Insertar/borrar notas y silencios; alteraciones; armadura y compás.
 - [ ] Deshacer/rehacer (patrón Command).
-- [ ] Guardar versión en backend (`PUT /sheets/<key>/musicxml`, historial de versiones).
+- [ ] Guardar versión en backend (`PUT /sheets/<key>/musicxml`, historial de versiones) **sin pisar la salida original del OMR** (hace falta para las métricas y para medir cuánto corrige el usuario).
 - [ ] Exportar MusicXML / MIDI / PDF (en móvil, compartir).
 - [ ] Pruebas unitarias del modelo del editor y de undo/redo (Jest).
 - [ ] Memoria: capítulos de análisis y diseño.
@@ -134,8 +139,8 @@
 - [ ] CI con GitHub Actions (lint + pytest + jest).
 
 ### Semana H · 19 – 25 ene — Evaluación
-- [ ] Experimento A/B de precisión: foto sin tratar / escáner de documentos / preprocesado OpenCV (por condición: plana / inclinada / poca luz / curvada).
-- [ ] **Comparativa** sobre el mismo conjunto de prueba: EasyTunr vs Aria (beta) y, si es viable, MuseScore/Audiveris.
+- [ ] Experimento A/B de precisión: foto sin tratar / escáner de documentos / preprocesado OpenCV (por condición: plana / inclinada / poca luz / curvada), para cada motor (Clarity, copisteria).
+- [ ] **Comparativa** sobre el mismo conjunto de prueba: EasyTunr (con cada motor) vs Aria (beta) y, si es viable, MuseScore/Audiveris.
 - [ ] Estudio con 5–8 usuarios (músicos): tiempo en corregir con EasyTunr vs transcribir desde cero en MuseScore + cuestionario **SUS** + comentarios.
 - [ ] Tablas y gráficas para la memoria.
 
@@ -190,3 +195,5 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
 - **2026-11-18** · Creado este planning. Siguiente: tareas del S1 (reunión con tutor, requisitos, prueba Verovio/OSMD).
 - **2026-11-18** · Limpieza general: reparado el merge `5ab02ae` (el servidor no arrancaba y las conversiones fallaban), backend dividido en blueprints + servicios, `authFetch` común en el frontend, pantalla de audio adaptada a la API asíncrona, miniaturas con `AuthImage`, Prettier/ESLint/Ruff configurados, documentación actualizada. Verificado con una prueba de humo del backend (Mongo simulado + Clarity falso). Siguiente: probar la app real (web) con Clarity y seguir con el S1.
 - **2026-12-05** · Replanificación: el móvil vuelve a ser el eje central (captura con escáner de documentos + revisión), se mantiene Expo (D1) con el editor como componente web compartido, Aria entra como referencia y rival en la comparativa, calendario reajustado (~2 semanas de retraso, Navidad pasa a ser de trabajo). Siguiente: commits de la limpieza y tareas de la semana A.
+- **2026-12-05** · Conversión real con Clarity en Docker (CPU) de «Días de verano» (Helicón, escaneada): 166 s, 61 compases, armadura bien, compás leído como 2/2 en vez de 4/4, notas casi perfectas. Clarity no da coordenadas por nota (solo la caja del pentagrama en la etapa A). Prueba de copisteria con la misma imagen: copista-2m tarda 10 s y copista-28m 28 s (CPU, contando el arranque del contenedor). Compás 4/4 y armadura bien, 61 compases; los dos motores solo difieren en 4–6 compases, y en todos ellos copisteria se deja una nota y el compás queda incompleto. Clarity acierta esos compases. `reading.json` da por símbolo la clase, la confianza (`p`, `det`), el pentagrama/compás, la voz y el onset; las cajas en píxeles están en el `.html` (`SYMS`, con el mismo índice) y en `changes`. Esto cubre el resaltado de notas dudosas y la navegación imagen↔nota. Conclusión: copisteria se adopta como segundo motor (D8), mucho más rápido y con coordenadas; Clarity, más fiel en notas. Siguiente: prueba Verovio/OSMD y del escáner de documentos.
+- **2026-12-06** · Prueba del editor (D3 → Verovio). Comparativa en web con la salida de Clarity: primer dibujo 263 ms (Verovio) frente a 285 ms (OSMD) en PC, y 769 ms frente a 1631 ms con la CPU ralentizada 4×; redibujar tras una edición, 70–90 ms en PC y ~0,7 s en móvil lento con las dos librerías; ninguna conserva los ids del MusicXML. Creado `ScoreView.dom.js` (componente DOM de Expo con Verovio: tocar nota con tolerancia, transponer y avisar a la parte nativa), probado en la app web y en un móvil real con Expo Go. Lección: en nativo, las funciones que se pasan como props llegan nuevas en cada render, así que no pueden ser dependencias de efectos (provocaban un bucle de recarga que deshacía las ediciones). Actualizado el proyecto al SDK 58 (React Native 0.88, React 19.3, Node 26): `expo-av` sustituido por `expo-audio`, iconos con `@react-native-vector-icons`, dependencias que faltaban instaladas y `android/`/`ios/` fuera de git (se generan con prebuild); `expo-doctor` sin avisos. Siguiente: prueba del escáner de documentos (D7) y requisitos y arquitectura para el tutor.
