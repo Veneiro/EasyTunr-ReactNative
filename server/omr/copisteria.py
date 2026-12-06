@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "copisteria_runner.py")
 
 # Archivos que deja el runner además del MusicXML, por nombre lógico (ver OMRResult.extras).
+# Las cajas de confidence.json están en píxeles de la página que lee copisteria: la
+# imagen normalizada que se guarda o, con un PDF, la página renderizada (extra "page").
 EXTRA_OUTPUTS = {"reading": "page.reading.json", "confidence": "page.confidence.json"}
 
 # Pesos del detector de símbolos según el tamaño (ver models/README.md de copisteria).
@@ -73,7 +75,8 @@ class CopisteriaEngine(OMREngine):
         try:
             # copisteria nombra la salida como la página: se trabaja con una copia de nombre fijo.
             page = os.path.join(work_dir, "page.png")
-            if input_path.lower().endswith(".pdf"):
+            is_pdf = input_path.lower().endswith(".pdf")
+            if is_pdf:
                 _render_first_pdf_page(input_path, page)
             else:
                 shutil.copyfile(input_path, page)
@@ -109,6 +112,9 @@ class CopisteriaEngine(OMREngine):
 
             output = OMRResult(musicxml_path=f"{base}.musicxml")
             shutil.move(musicxml, output.musicxml_path)
+            if is_pdf:  # para poder mostrar la página junto al editor
+                output.extras["page"] = f"{base}.page.png"
+                shutil.copyfile(page, output.extras["page"])
             for key, name in EXTRA_OUTPUTS.items():
                 path = os.path.join(out_dir, name)
                 if os.path.isfile(path):

@@ -103,6 +103,11 @@ OPENAPI_SPEC = {
                         "nullable": True,
                         "description": "Confianza por compás (solo copisteria): barra y símbolos de cada compás",
                     },
+                    "image": {
+                        "type": "string",
+                        "nullable": True,
+                        "description": "Ruta de la imagen de la página (en sus píxeles están las cajas de confidence)",
+                    },
                 },
             },
             "SheetList": {

@@ -23,7 +23,8 @@ import sys
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
-CONFIDENCE_FORMAT = 1
+# 2: añade la caja de cada compás (``box``) y el tamaño de la página (``page``).
+CONFIDENCE_FORMAT = 2
 
 
 def main(argv=None):
@@ -70,17 +71,19 @@ def main(argv=None):
         ),
         encoding="utf-8",
     )
-    confidence = measure_confidence(rd, musicxml)
+    confidence = measure_confidence(rd, musicxml, image.size)
     (out / f"{png.stem}.confidence.json").write_text(json.dumps(confidence), encoding="utf-8")
     print(json.dumps({"measures": len(confidence["measures"]), "aligned": confidence["aligned"]}), flush=True)
 
 
-def measure_confidence(rd, musicxml):
+def measure_confidence(rd, musicxml, page_size):
     """Confianza por compás del MusicXML a partir de la lectura de copisteria.
 
     Por cada compás: la confianza de su barra (``bar``: probabilidad de que la
-    caja de compás sea real; las barras falsas parten un compás en dos) y los
-    símbolos que contiene con su confianza (``min`` de la de existir y la de clase).
+    caja de compás sea real; las barras falsas parten un compás en dos), su caja
+    en la página (``box``: ``[x0, y0, x1, y1]`` en píxeles de ``page``, que abarca
+    todos sus pentagramas) y los símbolos que contiene con su confianza (``min``
+    de la de existir y la de clase).
     """
     layout = rd.layout
     # Mismo orden que copisteria.write: un compás por (sistema, columna).
@@ -91,7 +94,7 @@ def measure_confidence(rd, musicxml):
     column_index = {key: index for index, key in enumerate(columns)}
 
     numbers, aligned = _measure_numbers(musicxml, len(columns))
-    measures = [{"number": number, "bar": None, "symbols": []} for number in numbers]
+    measures = [{"number": number, "bar": None, "box": None, "symbols": []} for number in numbers]
 
     def measure_of(staff, bar):
         st = layout.staves[staff]
@@ -103,8 +106,16 @@ def measure_confidence(rd, musicxml):
         for bar, sym_index in enumerate(staff.bars):
             measure_syms.add(sym_index)
             measure = measure_of(staff_index, bar)
+            if measure is None:
+                continue
+            box = [round(float(v), 1) for v in layout.bar_box(staff_index, bar)]
+            if measure["box"] is None:
+                measure["box"] = box
+            else:
+                old = measure["box"]
+                measure["box"] = [min(old[0], box[0]), min(old[1], box[1]), max(old[2], box[2]), max(old[3], box[3])]
             token = rd.tok.get(sym_index)
-            if measure is None or token is None:
+            if token is None:
                 continue
             p = round(float(token["real"]["p"]), 4)
             # Si el compás abarca varios pentagramas, cuenta la barra más dudosa.
@@ -125,7 +136,13 @@ def measure_confidence(rd, musicxml):
             {"cls": sym.cls, "p": round(min(real, cls_p), 4), "box": [round(v, 1) for v in sym.box]}
         )
 
-    return {"format": CONFIDENCE_FORMAT, "engine": "copisteria", "aligned": aligned, "measures": measures}
+    return {
+        "format": CONFIDENCE_FORMAT,
+        "engine": "copisteria",
+        "aligned": aligned,
+        "page": {"width": page_size[0], "height": page_size[1]},
+        "measures": measures,
+    }
 
 
 def _measure_numbers(musicxml, column_count):

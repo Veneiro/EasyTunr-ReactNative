@@ -131,7 +131,8 @@ classDiagram
     string musicxml  // salida del OMR en conversions/ (nunca se modifica)
     string engine  // motor que la generó (copisteria | clarity-omr)
     string reading  // copisteria: confianza por símbolo (.reading.json)
-    string confidence  // copisteria: confianza por compás (.confidence.json, D9)
+    string confidence  // copisteria: confianza y caja de cada compás (.confidence.json, D9)
+    string page  // PDF: página renderizada que leyó el motor (.page.png)
     Version[] versions  // correcciones del usuario, de la más antigua a la más reciente
     datetime created_at
   }
@@ -163,7 +164,7 @@ Especificación completa en `/docs` (Swagger UI) y `/openapi.json`.
 | GET | `/sheets` | Biblioteca del usuario. |
 | PATCH | `/sheets/reorder` | Reordenar (`sheet_keys`). |
 | DELETE | `/sheets/<sheet_key>` | Borrar partitura y archivos. |
-| GET | `/sheets/<sheet_key>/score` | MusicXML vigente (última versión guardada o salida del OMR), para el editor. |
+| GET | `/sheets/<sheet_key>/score` | MusicXML vigente (última versión guardada o salida del OMR), confianza por compás y ruta de la imagen de la página, para el editor. |
 | PUT | `/sheets/<sheet_key>/musicxml` | Guardar el MusicXML corregido como versión nueva (valida que sea MusicXML bien formado). |
 | GET | `/uploads/sheets/<f>` · `/uploads/conversions/<f>` | Descargar imagen original o MusicXML, original o corregido (autenticado). |
 | GET | `/health` | Comprobación de vida (Docker). |

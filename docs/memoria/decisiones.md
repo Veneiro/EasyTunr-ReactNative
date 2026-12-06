@@ -98,3 +98,4 @@
   - Depende de la API interna de copisteria (fijada a un commit en el Dockerfile): al actualizarlo hay que revisar el runner.
   - La confianza se refiere a los compases de la salida del OMR por su número: sirve para las versiones corregidas mientras no se añadan o borren compases.
   - Los umbrales (0,5 y 0,8) son provisionales y se ajustarán con E4.
+  - El mismo `confidence.json` lleva la caja de cada compás en la página. Con eso, la imagen original junto al editor hace zoom al compás seleccionado (RF-39). Con un PDF, las cajas se refieren a la página que renderiza el motor, así que esa página se guarda (`.page.png`).

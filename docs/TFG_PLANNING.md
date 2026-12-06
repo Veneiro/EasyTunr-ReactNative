@@ -39,7 +39,7 @@
 - Autenticación JWT (ya existe).
 
 ### Lo que te diferencia (si da tiempo, en este orden de prioridad)
-1. Imagen original al lado del editor (debajo en móvil), con el compás seleccionado resaltado en la imagen.
+1. ✅ Imagen original al lado del editor (debajo en móvil), con el compás seleccionado resaltado en la imagen.
 2. ✅ Resaltar los símbolos donde el modelo tiene poca confianza (hecho por compás con copisteria, D9).
 3. Reproducción MIDI.
 
@@ -135,7 +135,7 @@
 ### Semanas F–G · 9 – 18 ene — Móvil, preprocesado y calidad
 - [ ] Interfaz de revisión rápida en móvil (táctil) sobre el mismo editor.
 - [ ] Preprocesado OpenCV en el servidor (fotos de galería/web), activable con flag para el A/B.
-- [ ] Imagen original al lado del editor con resaltado del compás (si da tiempo).
+- [x] Imagen original al lado del editor con resaltado del compás (si da tiempo).
 - [ ] Pruebas backend (pytest: auth, sheets, conversión con OMR simulado) y de extremo a extremo en web (Playwright): login → subir → convertir → editar → exportar.
 - [ ] CI con GitHub Actions (lint + pytest + jest).
 
@@ -205,3 +205,4 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
 - **2026-12-06** · Escáner de documentos (D7) en la pantalla de foto, probado con una development build de Android. Arreglo de las subidas desde el móvil: desde el SDK 56 el `fetch` de Expo no acepta `{ uri, name, type }` en FormData, así que los archivos van como `File` de expo-file-system. copisteria integrado como motor por defecto detrás de una interfaz común (`server/omr/`, patrón Strategy) con Clarity como alternativa; imagen Docker en Python 3.12. Primera prueba real (E3, foto de *Cumbias*): mucho más rápido y notas mayoritariamente bien, pero no lee el 2/4 impreso (lo deduce y lo oculta; MuseScore lo muestra como 2/2) y mete 3–4 compases sin sentido, que coinciden con barras de confianza casi nula. Siguiente: editor real conectado a la biblioteca (abrir una conversión, guardar versión) y resaltado de símbolos dudosos.
 - **2026-12-06** · Editor conectado a la biblioteca: botón «Editar» en Conversiones que abre la partitura en el editor (Verovio) y «Guardar» que crea una versión nueva (`GET /sheets/<key>/score`, `PUT /sheets/<key>/musicxml`, servicio `services/scores.py`); la salida del OMR no se toca y la descarga da la última versión. Pendiente de probar en móvil. Siguiente: resaltar los símbolos de poca confianza de copisteria (`reading.json` no dice a qué compás pertenece cada símbolo: hay que exportar el compás desde el propio copisteria) y pedir el compás cuando el motor lo infiere.
 - **2026-12-06** · Confianza del OMR en el editor (D9): `server/omr/copisteria_runner.py` ejecuta copisteria y exporta la confianza por compás (`confidence.json`). Comprobado en Docker con la foto de Cumbias: MusicXML idéntico, 61 de 61 compases cuadran, y los compases falsos 21–23 y 31–33 salen marcados. El editor sombrea los compases dudosos, explica el motivo al tocarlos, los recorre con ⚠ y pide confirmar el compás deducido. Siguiente: probarlo en el móvil con una conversión nueva, y después la imagen original junto al editor (las cajas ya están en `confidence.json`).
+- **2026-12-06** · Imagen original junto al editor (RF-39): el runner de copisteria exporta también la caja de cada compás y el tamaño de la página (`confidence.json`, formato 2), y con los PDF se guarda la página renderizada. En pantalla ancha la imagen va a la izquierda del editor y en móvil debajo (se puede ocultar). Al seleccionar una nota o un compás, hace zoom sobre ese compás y lo recuadra. Las cajas se han comprobado dibujándolas sobre la foto de Cumbias. Siguiente: probarlo en el móvil, y después indicador de carga y precarga del editor, y deshacer/rehacer.

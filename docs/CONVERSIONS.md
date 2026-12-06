@@ -31,7 +31,8 @@ Cliente                      api/conversions.py                services/*_conver
      Admite PDF de varias páginas; no da posiciones ni confianza por nota. ~3 min por página en CPU.
 4. El MusicXML se guarda en `uploads/conversions/<uuid>.musicxml|.mxl` (plano o comprimido, se detecta por la
    cabecera ZIP), junto con `<uuid>.omr.json` (metadatos: motor, origen, fecha) y, con copisteria,
-   `<uuid>.reading.json` y `<uuid>.confidence.json`. La partitura guarda en Mongo qué motor la generó (`engine`).
+   `<uuid>.reading.json`, `<uuid>.confidence.json` (con la caja de cada compás) y, si era un PDF, la página
+   renderizada (`<uuid>.page.png`, para mostrarla junto al editor). La partitura guarda en Mongo qué motor la generó (`engine`).
    Las correcciones del editor se guardan como versiones nuevas (`<uuid>.v<n>.musicxml`) sin tocar la salida del
    OMR.
 5. **La imagen o PDF original se conserva** en `uploads/` para mostrarla en la biblioteca (y, más adelante, junto

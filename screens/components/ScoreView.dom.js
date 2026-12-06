@@ -9,7 +9,8 @@
  *
  * Props:
  * - musicxml: texto MusicXML a mostrar.
- * - onEvent: acción nativa (asíncrona) que recibe métricas y la nota seleccionada.
+ * - onEvent: acción nativa (asíncrona) que recibe métricas, la nota seleccionada y
+ *   el compás seleccionado (`{ type: "measure", number }`, para la imagen original).
  * - onSave: acción nativa (asíncrona) que recibe el MusicXML editado y devuelve
  *   `{ ok, message }`. Sin ella no se muestra el botón de guardar.
  * - confidence: confianza por compás del motor OMR (opcional, ver scoreConfidence.js):
@@ -298,6 +299,7 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence }) {
     const el = findTappedNote(container, event);
     const measureEl = (el || event.target).closest?.("g.measure");
     const doubt = measureEl ? doubtText(measureEl.dataset.number) : null;
+    if (measureEl?.dataset.number) report({ type: "measure", number: measureEl.dataset.number });
     if (!el) {
       if (doubt) setSelection(`Compás ${measureEl.dataset.number}: ${doubt}`);
       return;
@@ -319,6 +321,7 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence }) {
       .querySelector(`g.measure[data-number="${number}"]`)
       ?.scrollIntoView({ block: "center", behavior: "smooth" });
     setSelection(`Compás ${number}: ${doubtText(number)}`);
+    report({ type: "measure", number });
   };
 
   /** Confirma (o corrige) el compás que dedujo el motor: queda escrito en la partitura. */

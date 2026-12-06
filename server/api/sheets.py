@@ -19,6 +19,9 @@ from services.users import get_current_user, get_sheet_key, replace_sheets, seri
 
 sheets_bp = Blueprint("sheets", __name__)
 
+# Campos de una partitura con archivos en conversions/ (las versiones corregidas van aparte).
+CONVERSION_FILE_FIELDS = ("omr", "musicxml", "reading", "confidence", "page")
+
 MUSICXML_MIMETYPES = {
     ".mxl": "application/vnd.recordare.musicxml",
     ".musicxml": "application/vnd.recordare.musicxml+xml",
@@ -63,11 +66,7 @@ def delete_sheet(sheet_key):
     conversions = current_app.config["CONVERSIONS_FOLDER"]
     remove_quietly(
         *(os.path.join(uploads, target[field]) for field in ("filename", "audio") if target.get(field)),
-        *(
-            os.path.join(conversions, target[field])
-            for field in ("omr", "musicxml", "reading", "confidence")
-            if target.get(field)
-        ),
+        *(os.path.join(conversions, target[field]) for field in CONVERSION_FILE_FIELDS if target.get(field)),
         *(os.path.join(conversions, filename) for filename in version_files(target)),
     )
     return jsonify({"message": "Partitura eliminada.", "deleted": serialize_sheet(target)}), 200
@@ -95,6 +94,7 @@ def get_score(sheet_key):
             "version": current_version(sheet),
             "musicxml": musicxml,
             "confidence": read_confidence(sheet, conversions),
+            "image": _page_image_path(sheet),
         }
     ), 200
 
@@ -124,10 +124,22 @@ def download_source_file(filename):
 @sheets_bp.get("/uploads/conversions/<filename>")
 @jwt_required()
 def download_conversion(filename):
-    """Descarga el MusicXML (original o una versión corregida) o los metadatos ``.omr.json`` de una partitura."""
-    sheet = _find_user_sheet(lambda sheet: filename in (sheet.get("musicxml"), sheet.get("omr"), *version_files(sheet)))
+    """Descarga un archivo generado de una partitura: MusicXML (original o corregido), metadatos o página del PDF."""
+    sheet = _find_user_sheet(
+        lambda sheet: filename in (*(sheet.get(field) for field in CONVERSION_FILE_FIELDS), *version_files(sheet))
+    )
     extension = os.path.splitext(filename)[1].lower()
     return _send(current_app.config["CONVERSIONS_FOLDER"], filename, sheet, MUSICXML_MIMETYPES.get(extension))
+
+
+def _page_image_path(sheet):
+    """Ruta de la API de la imagen de la página (la foto normalizada o la página renderizada del PDF), o None."""
+    if sheet.get("page"):
+        return f"/uploads/conversions/{sheet['page']}"
+    filename = sheet.get("filename") or ""
+    if sheet.get("type") == "omr" and filename and not filename.lower().endswith(".pdf"):
+        return f"/uploads/sheets/{filename}"
+    return None
 
 
 def _find_sheet_by_key(sheet_key):
