@@ -44,11 +44,11 @@
 | ID | Requisito | Estado |
 |----|-----------|--------|
 | RF-30 | Ver la partitura convertida en el editor, igual en web y en móvil. | ✅ (Verovio, se abre desde la biblioteca) |
-| RF-31 | Seleccionar una nota o silencio con ratón, teclado o toque. | 🟡 (ratón y toque) |
+| RF-31 | Seleccionar una nota o silencio con ratón, teclado o toque. | 🟡 (ratón y toque; con teclado solo se cambia la altura) |
 | RF-32 | Cambiar altura, duración y alteración de una nota. | 🟡 (altura por semitonos) |
 | RF-33 | Insertar y borrar notas y silencios. | ⏳ |
 | RF-34 | Cambiar armadura y compás. | 🟡 (confirmar o corregir el compás que deduce el motor) |
-| RF-35 | Deshacer y rehacer. | ⏳ |
+| RF-35 | Deshacer y rehacer. | ✅ (patrón Command, botones y Ctrl+Z / Ctrl+Y) |
 | RF-36 | Guardar la versión corregida sin perder la salida original del OMR. | ✅ (cada guardado es una versión nueva) |
 | RF-37 | Exportar a MusicXML, MIDI y PDF (en móvil, compartir). | ⏳ |
 | RF-38 | Avisar de compases cuya duración no cuadra con el compás (errores típicos del OMR). | ⏳ |
@@ -70,7 +70,7 @@ Conversión de audio a MusicXML (el código existente se mantiene pero no se amp
 | RNF-05 | Usabilidad | Corregir una partitura en el editor debe ser más rápido que escribirla desde cero; SUS ≥ 70 en el estudio con usuarios. | Estudio con usuarios (semana H). |
 | RNF-06 | Seguridad | Contraseñas con bcrypt; API con JWT; cada usuario solo accede a sus partituras y tareas; errores de la API sin detalles internos. | Pruebas de la API. |
 | RNF-07 | Mantenibilidad | Arquitectura por capas (API → servicios → motores OMR); lint y formato automáticos (ESLint, Prettier, Ruff); convenciones documentadas. | CI (semana G). |
-| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. |
+| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. 🟡 Modelo del editor y deshacer/rehacer con Jest (29 pruebas); faltan el backend y la CI. |
 | RNF-09 | Despliegue | Backend reproducible con Docker Compose; GPU opcional. | `docker compose up` en una máquina limpia. |
 | RNF-10 | Extensibilidad | Añadir un motor OMR nuevo sin tocar la API (patrón Strategy). | ✅ copisteria añadido así (`server/omr/`). |
 | RNF-11 | Licencias | Dependencias compatibles con la publicación del código (Verovio LGPL-3.0, copisteria Apache-2.0). | Revisión de licencias. |

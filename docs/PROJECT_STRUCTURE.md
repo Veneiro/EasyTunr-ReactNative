@@ -14,7 +14,13 @@ EasyTunr-ReactNative/
 │   ├── js/                     # Lógica (estado y handlers) de cada pantalla
 │   ├── views/                  # JSX de cada pantalla (solo presentación)
 │   ├── styles/                 # StyleSheets + theme.js (colores, radios, sombras)
-│   └── components/             # AppHeader, AuthImage, AnimatedEntrance, GradientBackground
+│   └── components/             # Componentes compartidos (AppHeader, AuthImage…) y el editor:
+│       ├── ScoreView.dom.js    #   editor (componente web; DOM component en nativo): dibujo y gestos
+│       ├── scoreModel.js       #   operaciones sobre el DOM del MusicXML (el modelo del editor)
+│       ├── editHistory.js      #   deshacer/rehacer (patrón Command)
+│       ├── scoreConfidence.js  #   compases dudosos a partir de la confianza del OMR
+│       ├── PageImageView.js    #   imagen original con zoom al compás seleccionado
+│       └── __tests__/          #   pruebas con Jest (npm test)
 │
 ├── server/                     # Backend Flask
 │   ├── server.py               # Punto de entrada: create_app() (app factory)
@@ -50,7 +56,9 @@ EasyTunr-ReactNative/
 
 ## Convenciones
 
-- **Frontend:** Prettier (`npm run format`) y ESLint con la configuración de Expo (`npm run lint`).
+- **Frontend:** Prettier (`npm run format`), ESLint con la configuración de Expo (`npm run lint`) y pruebas
+  unitarias con Jest (`npm test`, preset `jest-expo/web` para tener DOM). La lógica del editor que no dibuja va
+  en módulos aparte para poder probarla.
   Cada pantalla se divide en lógica (`screens/js`), vista (`screens/views`) y estilos (`screens/styles`).
   Las peticiones autenticadas pasan siempre por `lib/http.js`.
 - **Backend:** Ruff como linter y formateador (`ruff check .` y `ruff format .` en `server/`), PEP 8 con líneas

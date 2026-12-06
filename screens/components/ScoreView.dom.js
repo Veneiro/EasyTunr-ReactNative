@@ -25,28 +25,25 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import createVerovioModule from "verovio/wasm";
 import { VerovioToolkit } from "verovio/esm";
 
+import { EditHistory, editElement } from "./editHistory";
 import { measureDoubts } from "./scoreConfidence";
+import {
+  describeNote,
+  findInferredTime,
+  findNote,
+  firstTime,
+  parseScore,
+  scoreMeasures,
+  serializeScore,
+  setTime,
+  transposeNote,
+} from "./scoreModel";
 
 const SCALE = 40;
 const TAP_RADIUS_PX = 24;
 const DOUBT_COLORS = { bar: "rgba(255, 140, 0, 0.28)", symbols: "rgba(255, 210, 0, 0.25)" };
 // Indicaciones de compás más habituales, para corregir la que deduce el motor.
 const COMMON_TIMES = ["2/4", "3/4", "4/4", "2/2", "3/8", "6/8"];
-const SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const PITCH_NAMES = [
-  ["C", 0],
-  ["C", 1],
-  ["D", 0],
-  ["E", -1],
-  ["E", 0],
-  ["F", 0],
-  ["F", 1],
-  ["G", 0],
-  ["G", 1],
-  ["A", 0],
-  ["B", -1],
-  ["B", 0],
-];
 
 let toolkitPromise = null;
 
@@ -58,52 +55,12 @@ function getToolkit() {
   return toolkitPromise;
 }
 
-/** Sube o baja `delta` semitonos una <note> del MusicXML. Devuelve false si es un silencio. */
-function transposeNote(noteEl, delta) {
-  const pitch = noteEl.querySelector("pitch");
-  if (!pitch) return false;
-  const stepEl = pitch.querySelector("step");
-  const octaveEl = pitch.querySelector("octave");
-  let alterEl = pitch.querySelector("alter");
-  const midi =
-    (Number(octaveEl.textContent) + 1) * 12 +
-    SEMITONES[stepEl.textContent] +
-    Number(alterEl?.textContent || 0) +
-    delta;
-  const [step, alter] = PITCH_NAMES[((midi % 12) + 12) % 12];
-  stepEl.textContent = step;
-  octaveEl.textContent = String(Math.floor(midi / 12) - 1);
-  if (alter) {
-    if (!alterEl) {
-      alterEl = noteEl.ownerDocument.createElement("alter");
-      pitch.insertBefore(alterEl, octaveEl);
-    }
-    alterEl.textContent = String(alter);
-  } else if (alterEl) {
-    alterEl.remove();
-  }
-  noteEl.querySelector("accidental")?.remove();
-  return true;
-}
-
-/** MusicXML del documento sin los ids internos que el editor añade a cada <note>. */
-function serializeWithoutIds(xmlDoc) {
-  const copy = xmlDoc.cloneNode(true);
-  copy.querySelectorAll("note[id^='en']").forEach((note) => note.removeAttribute("id"));
-  return new XMLSerializer().serializeToString(copy);
-}
-
-/** Compases del MusicXML (primera parte), en el mismo orden que los dibuja Verovio. */
-const xmlMeasures = (xmlDoc) => [
-  ...xmlDoc.querySelector("part").querySelectorAll(":scope > measure"),
-];
-
 /**
  * Sombrea los compases dudosos (rectángulo detrás del compás) y anota en cada
  * <g class="measure"> su número de MusicXML (data-number) para buscarlo al tocar.
  */
 function markDoubtfulMeasures(container, xmlDoc, doubts) {
-  const measures = xmlMeasures(xmlDoc);
+  const measures = scoreMeasures(xmlDoc);
   container.querySelectorAll("g.measure").forEach((measureEl, index) => {
     const number = measures[index]?.getAttribute("number");
     if (number == null) return;
@@ -122,40 +79,12 @@ function markDoubtfulMeasures(container, xmlDoc, doubts) {
   });
 }
 
-/** Indicación de compás que el motor dedujo pero que no está impresa ("2/4"), o null. */
-function findInferredTime(xmlDoc) {
-  const time = xmlDoc.querySelector("time");
-  if (time?.getAttribute("print-object") !== "no") return null;
-  return `${time.querySelector("beats")?.textContent}/${time.querySelector("beat-type")?.textContent}`;
-}
-
-/** Fija la primera indicación de compás a `value` ("3/4") y la hace visible. */
-function setFirstTime(xmlDoc, value) {
-  const time = xmlDoc.querySelector("time");
-  if (!time) return;
-  const [beats, beatType] = value.split("/");
-  time.querySelector("beats").textContent = beats;
-  time.querySelector("beat-type").textContent = beatType;
-  time.removeAttribute("print-object");
-}
-
-/** Texto corto de una <note>: compás, altura y figura. */
-function describeNote(noteEl) {
-  const measure = noteEl.closest("measure")?.getAttribute("number");
-  const pitch = noteEl.querySelector("pitch");
-  const accidental = { 1: "♯", "-1": "♭" }[pitch?.querySelector("alter")?.textContent] || "";
-  const name = pitch
-    ? `${pitch.querySelector("step").textContent}${accidental}${pitch.querySelector("octave").textContent}`
-    : "silencio";
-  return `compás ${measure} · ${name} · ${noteEl.querySelector("type")?.textContent || ""}`;
-}
-
 /**
  * Verovio no conserva los ids del MusicXML: se emparejan las notas dibujadas con
  * las <note> por compás, capa (voz) y orden, y se marca cada grupo con data-en.
  */
 function tagRenderedNotes(container, xmlDoc) {
-  const xmlMeasures = [...xmlDoc.querySelector("part").querySelectorAll(":scope > measure")];
+  const xmlMeasures = scoreMeasures(xmlDoc);
   let mapped = 0;
   container.querySelectorAll("g.measure").forEach((measureEl, index) => {
     const byVoice = {};
@@ -201,10 +130,16 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
   const xmlDocRef = useRef(null);
   const toolkitRef = useRef(null);
   const selectedRef = useRef(null);
+  // Deshacer/rehacer (patrón Command, ver editHistory.js).
+  const historyRef = useRef(null);
   const [selection, setSelection] = useState(null);
   const [status, setStatus] = useState("Cargando Verovio…");
-  // Cambios sin guardar y guardado en curso.
-  const [dirty, setDirty] = useState(false);
+  // Copia del estado del historial para la barra de herramientas.
+  const [historyState, setHistoryState] = useState({
+    canUndo: false,
+    canRedo: false,
+    dirty: false,
+  });
   const [saving, setSaving] = useState(false);
   // Compás deducido por el motor (no impreso) pendiente de confirmar, p. ej. "2/4".
   const [inferredTime, setInferredTime] = useState(null);
@@ -257,6 +192,19 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
     return { ms: Math.round(performance.now() - started), mapped };
   }, []);
 
+  /** Tras cualquier cambio del documento: redibuja y actualiza la barra y el aviso de compás. */
+  const afterChange = useCallback(() => {
+    const result = render();
+    const history = historyRef.current;
+    setHistoryState({
+      canUndo: history.canUndo,
+      canRedo: history.canRedo,
+      dirty: history.isDirty,
+    });
+    setInferredTime(findInferredTime(xmlDocRef.current));
+    return result;
+  }, [render]);
+
   // Precarga: deja el WASM de Verovio compilado para cuando se abra una partitura.
   useEffect(() => {
     if (!preload) return;
@@ -276,15 +224,13 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
         if (cancelled) return;
         const loadMs = Math.round(performance.now() - started);
         toolkitRef.current = toolkit;
-        const xmlDoc = new DOMParser().parseFromString(musicxml, "application/xml");
-        xmlDoc.querySelectorAll("note").forEach((note, i) => note.setAttribute("id", `en${i}`));
+        const xmlDoc = parseScore(musicxml);
         xmlDocRef.current = xmlDoc;
+        historyRef.current = new EditHistory();
         selectedRef.current = null;
         setSelection(null);
-        setDirty(false);
-        setInferredTime(findInferredTime(xmlDoc));
         nextDoubtRef.current = 0;
-        const { ms, mapped } = render();
+        const { ms, mapped } = afterChange();
         const notes = xmlDoc.querySelectorAll("note").length;
         setStatus(`WASM ${loadMs} ms · render ${ms} ms · ${mapped}/${notes} notas`);
         report({ type: "ready", loadMs, renderMs: ms, notes, mapped, xmlChars: musicxml.length });
@@ -297,13 +243,82 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
       cancelled = true;
     };
     // Solo se recarga si cambia el contenido del MusicXML (los strings se comparan por valor).
-  }, [musicxml, render, report]);
+  }, [musicxml, afterChange, report]);
 
   // Si la confianza llega o cambia después del MusicXML, se vuelve a dibujar para sombrear.
   useEffect(() => {
     doubtsRef.current = doubts;
     if (toolkitRef.current && xmlDocRef.current) render();
   }, [doubts, render]);
+
+  /** Describe la nota seleccionada (si sigue existiendo) con un prefijo opcional. */
+  const describeSelection = useCallback((prefix) => {
+    const note = findNote(xmlDocRef.current, selectedRef.current);
+    const text = note ? describeNote(note) : null;
+    return [prefix, text].filter(Boolean).join(" · ") || null;
+  }, []);
+
+  /** Aplica una edición a través del historial (así se puede deshacer). */
+  const apply = useCallback(
+    (command) => {
+      if (!historyRef.current?.execute(command)) return false;
+      const { ms } = afterChange();
+      report({ type: "edit", label: command.label, renderMs: ms });
+      return true;
+    },
+    [afterChange, report]
+  );
+
+  const transpose = useCallback(
+    (delta) => {
+      const note = findNote(xmlDocRef.current, selectedRef.current);
+      if (!note) return;
+      const command = editElement(note, (el) => transposeNote(el, delta), "altura");
+      if (apply(command)) setSelection(describeSelection());
+    },
+    [apply, describeSelection]
+  );
+
+  const undo = useCallback(() => {
+    const command = historyRef.current?.undo();
+    if (!command) return;
+    afterChange();
+    setSelection(describeSelection(`Deshecho: ${command.label}`));
+  }, [afterChange, describeSelection]);
+
+  const redo = useCallback(() => {
+    const command = historyRef.current?.redo();
+    if (!command) return;
+    afterChange();
+    setSelection(describeSelection(`Rehecho: ${command.label}`));
+  }, [afterChange, describeSelection]);
+
+  // Teclado (web y teclados físicos): Ctrl+Z / Ctrl+Y (o Ctrl+Mayús+Z), ↑↓ semitono, Mayús+↑↓ octava.
+  useEffect(() => {
+    const handleKey = (event) => {
+      if (event.target?.closest?.("input, textarea, [contenteditable]")) return;
+      const mod = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      if (mod && key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+      } else if (mod && key === "y") {
+        event.preventDefault();
+        redo();
+      } else if (
+        !mod &&
+        (event.key === "ArrowUp" || event.key === "ArrowDown") &&
+        selectedRef.current
+      ) {
+        event.preventDefault();
+        const step = event.shiftKey ? 12 : 1;
+        transpose(event.key === "ArrowUp" ? step : -step);
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [undo, redo, transpose]);
 
   /** Explicación de las dudas del compás `number` (o null si no tiene). */
   const doubtText = (number) => doubts.get(number)?.reasons.join(" ") || null;
@@ -321,7 +336,7 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
     container.querySelectorAll(".sel").forEach((n) => n.classList.remove("sel"));
     el.classList.add("sel");
     selectedRef.current = el.dataset.en;
-    const text = describeNote(xmlDocRef.current.querySelector(`note[id="${el.dataset.en}"]`));
+    const text = describeSelection();
     setSelection(doubt ? `${text} · ${doubt}` : text);
     report({ type: "select", id: el.dataset.en, text });
   };
@@ -340,30 +355,22 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
 
   /** Confirma (o corrige) el compás que dedujo el motor: queda escrito en la partitura. */
   const handleConfirmTime = (value) => {
-    setFirstTime(xmlDocRef.current, value);
-    setInferredTime(null);
-    render();
-    setDirty(true);
-    setSelection(`Compás fijado en ${value}.`);
-  };
-
-  const handleTranspose = (delta) => {
-    const id = selectedRef.current;
-    const note = id && xmlDocRef.current.querySelector(`note[id="${id}"]`);
-    if (!note || !transposeNote(note, delta)) return;
-    const { ms } = render();
-    setDirty(true);
-    const text = describeNote(note);
-    setSelection(`${text} · ${ms} ms`);
-    report({ type: "edit", id, text, renderMs: ms });
+    const time = firstTime(xmlDocRef.current);
+    if (!time) return;
+    if (apply(editElement(time, (el) => setTime(el, value), "compás"))) {
+      setSelection(`Compás fijado en ${value}.`);
+    }
   };
 
   const handleSave = async () => {
     if (!xmlDocRef.current || saving) return;
     setSaving(true);
     try {
-      const result = await onSaveRef.current?.(serializeWithoutIds(xmlDocRef.current));
-      if (result?.ok) setDirty(false);
+      const result = await onSaveRef.current?.(serializeScore(xmlDocRef.current));
+      if (result?.ok) {
+        historyRef.current.markSaved();
+        setHistoryState((previous) => ({ ...previous, dirty: false }));
+      }
       setSelection(result?.message || null);
     } catch (error) {
       setSelection(`Error al guardar: ${error.message}`);
@@ -372,18 +379,41 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
     }
   };
 
+  const { canUndo, canRedo, dirty } = historyState;
+  const disabledStyle = (enabled) => ({ ...styles.button, opacity: enabled ? 1 : 0.4 });
+
   return (
     <div style={styles.root}>
       <style>{".sel, .sel * { fill: #d00 !important; stroke: #d00 !important; }"}</style>
       <div style={styles.toolbar}>
-        <button style={styles.button} onClick={() => handleTranspose(1)}>
+        <button
+          style={disabledStyle(canUndo)}
+          disabled={!canUndo}
+          onClick={undo}
+          title="Deshacer (Ctrl+Z)"
+        >
+          ↶
+        </button>
+        <button
+          style={disabledStyle(canRedo)}
+          disabled={!canRedo}
+          onClick={redo}
+          title="Rehacer (Ctrl+Y)"
+        >
+          ↷
+        </button>
+        <button style={styles.button} onClick={() => transpose(1)} title="Subir un semitono (↑)">
           ▲
         </button>
-        <button style={styles.button} onClick={() => handleTranspose(-1)}>
+        <button style={styles.button} onClick={() => transpose(-1)} title="Bajar un semitono (↓)">
           ▼
         </button>
         {doubtNumbers.length > 0 && (
-          <button style={{ ...styles.button, ...styles.doubts }} onClick={handleNextDoubt}>
+          <button
+            style={{ ...styles.button, ...styles.doubts }}
+            onClick={handleNextDoubt}
+            title="Siguiente compás dudoso"
+          >
             ⚠ {doubtNumbers.length}
           </button>
         )}

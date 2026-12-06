@@ -8,4 +8,23 @@ module.exports = defineConfig([
   {
     ignores: ["android/*", "ios/*", "server/*", "dist/*", "web-build/*", ".expo/*"],
   },
+  {
+    // Pruebas con Jest (npm test): sus funciones globales.
+    files: ["**/__tests__/**/*.js", "**/*.test.js"],
+    languageOptions: {
+      globals: Object.fromEntries(
+        [
+          "describe",
+          "it",
+          "test",
+          "expect",
+          "beforeEach",
+          "afterEach",
+          "beforeAll",
+          "afterAll",
+          "jest",
+        ].map((name) => [name, "readonly"])
+      ),
+    },
+  },
 ]);
