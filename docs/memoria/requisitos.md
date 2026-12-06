@@ -43,13 +43,13 @@
 ### Editor de corrección
 | ID | Requisito | Estado |
 |----|-----------|--------|
-| RF-30 | Ver la partitura convertida en el editor, igual en web y en móvil. | 🟡 (visor con Verovio; falta integrarlo en la biblioteca) |
+| RF-30 | Ver la partitura convertida en el editor, igual en web y en móvil. | ✅ (Verovio, se abre desde la biblioteca) |
 | RF-31 | Seleccionar una nota o silencio con ratón, teclado o toque. | 🟡 (ratón y toque) |
 | RF-32 | Cambiar altura, duración y alteración de una nota. | 🟡 (altura por semitonos) |
 | RF-33 | Insertar y borrar notas y silencios. | ⏳ |
 | RF-34 | Cambiar armadura y compás. | ⏳ |
 | RF-35 | Deshacer y rehacer. | ⏳ |
-| RF-36 | Guardar la versión corregida sin perder la salida original del OMR. | ⏳ |
+| RF-36 | Guardar la versión corregida sin perder la salida original del OMR. | ✅ (cada guardado es una versión nueva) |
 | RF-37 | Exportar a MusicXML, MIDI y PDF (en móvil, compartir). | ⏳ |
 | RF-38 | Avisar de compases cuya duración no cuadra con el compás (errores típicos del OMR). | ⏳ |
 | RF-39 | Ver la imagen original junto al editor, con el compás seleccionado resaltado. | 💡 |

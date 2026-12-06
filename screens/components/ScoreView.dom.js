@@ -10,6 +10,8 @@
  * Props:
  * - musicxml: texto MusicXML a mostrar.
  * - onEvent: acción nativa (asíncrona) que recibe métricas y la nota seleccionada.
+ * - onSave: acción nativa (asíncrona) que recibe el MusicXML editado y devuelve
+ *   `{ ok, message }`. Sin ella no se muestra el botón de guardar.
  * - dom: opciones del WebView en nativo (las gestiona Expo).
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -72,6 +74,13 @@ function transposeNote(noteEl, delta) {
   return true;
 }
 
+/** MusicXML del documento sin los ids internos que el editor añade a cada <note>. */
+function serializeWithoutIds(xmlDoc) {
+  const copy = xmlDoc.cloneNode(true);
+  copy.querySelectorAll("note[id^='en']").forEach((note) => note.removeAttribute("id"));
+  return new XMLSerializer().serializeToString(copy);
+}
+
 /** Texto corto de una <note>: compás, altura y figura. */
 function describeNote(noteEl) {
   const measure = noteEl.closest("measure")?.getAttribute("number");
@@ -129,13 +138,16 @@ function findTappedNote(container, event) {
   return best;
 }
 
-export default function ScoreView({ musicxml, onEvent }) {
+export default function ScoreView({ musicxml, onEvent, onSave }) {
   const containerRef = useRef(null);
   const xmlDocRef = useRef(null);
   const toolkitRef = useRef(null);
   const selectedRef = useRef(null);
   const [selection, setSelection] = useState(null);
   const [status, setStatus] = useState("Cargando Verovio…");
+  // Cambios sin guardar y guardado en curso.
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   // En nativo, cada vez que el padre vuelve a renderizar, onEvent llega como una
   // función nueva (cruza el puente). Se guarda en una ref para que no dispare el
@@ -147,6 +159,11 @@ export default function ScoreView({ musicxml, onEvent }) {
   const report = useCallback((data) => {
     onEventRef.current?.(data)?.catch?.(() => {});
   }, []);
+  const onSaveRef = useRef(onSave);
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  }, [onSave]);
+  const canSave = typeof onSave === "function";
 
   /** Dibuja el XML actual y vuelve a marcar la selección. Devuelve el tiempo en ms. */
   const render = useCallback(() => {
@@ -183,6 +200,9 @@ export default function ScoreView({ musicxml, onEvent }) {
         const xmlDoc = new DOMParser().parseFromString(musicxml, "application/xml");
         xmlDoc.querySelectorAll("note").forEach((note, i) => note.setAttribute("id", `en${i}`));
         xmlDocRef.current = xmlDoc;
+        selectedRef.current = null;
+        setSelection(null);
+        setDirty(false);
         const { ms, mapped } = render();
         const notes = xmlDoc.querySelectorAll("note").length;
         setStatus(`WASM ${loadMs} ms · render ${ms} ms · ${mapped}/${notes} notas`);
@@ -215,9 +235,24 @@ export default function ScoreView({ musicxml, onEvent }) {
     const note = id && xmlDocRef.current.querySelector(`note[id="${id}"]`);
     if (!note || !transposeNote(note, delta)) return;
     const { ms } = render();
+    setDirty(true);
     const text = describeNote(note);
     setSelection(`${text} · ${ms} ms`);
     report({ type: "edit", id, text, renderMs: ms });
+  };
+
+  const handleSave = async () => {
+    if (!xmlDocRef.current || saving) return;
+    setSaving(true);
+    try {
+      const result = await onSaveRef.current?.(serializeWithoutIds(xmlDocRef.current));
+      if (result?.ok) setDirty(false);
+      setSelection(result?.message || null);
+    } catch (error) {
+      setSelection(`Error al guardar: ${error.message}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -231,6 +266,15 @@ export default function ScoreView({ musicxml, onEvent }) {
           ▼
         </button>
         <span style={styles.info}>{selection || status}</span>
+        {canSave && (
+          <button
+            style={{ ...styles.button, ...styles.save, opacity: dirty && !saving ? 1 : 0.5 }}
+            disabled={!dirty || saving}
+            onClick={handleSave}
+          >
+            {saving ? "Guardando…" : dirty ? "Guardar" : "Guardado"}
+          </button>
+        )}
       </div>
       <div ref={containerRef} style={styles.score} onClick={handleTap} />
     </div>
@@ -249,6 +293,7 @@ const styles = {
     top: 0,
   },
   button: { minWidth: 44, minHeight: 44, fontSize: 18 },
-  info: { fontSize: 13 },
+  info: { fontSize: 13, flex: 1 },
+  save: { fontSize: 15, padding: "0 12px" },
   score: { flex: 1, overflow: "auto", background: "#fff" },
 };

@@ -76,7 +76,28 @@ OPENAPI_SPEC = {
                     "musicxml": {"type": "string"},
                     "omr": {"type": "string", "description": "Metadatos de la conversión OMR"},
                     "audio": {"type": "string"},
+                    "engine": {"type": "string", "description": "Motor OMR que la generó (copisteria, clarity-omr)"},
+                    "reading": {"type": "string", "description": "Cajas y confianza por símbolo (solo copisteria)"},
+                    "versions": {
+                        "type": "array",
+                        "description": "Versiones corregidas por el usuario, de la más antigua a la más reciente",
+                        "items": {"$ref": "#/components/schemas/ScoreVersion"},
+                    },
                     "created_at": {"type": "string"},
+                },
+            },
+            "ScoreVersion": {
+                "type": "object",
+                "properties": {"musicxml": {"type": "string"}, "saved_at": {"type": "string", "format": "date-time"}},
+            },
+            "Score": {
+                "type": "object",
+                "properties": {
+                    "sheet_key": {"type": "string"},
+                    "name": {"type": "string"},
+                    "engine": {"type": "string"},
+                    "version": {"type": "integer", "description": "0 = salida del OMR; 1..n = versiones guardadas"},
+                    "musicxml": {"type": "string"},
                 },
             },
             "SheetList": {
@@ -206,6 +227,39 @@ OPENAPI_SPEC = {
                 "responses": {"200": _response("Eliminada", "Message"), "401": _ERROR_401, "404": _ERROR_404},
             }
         },
+        "/sheets/{sheet_key}/score": {
+            "get": {
+                "summary": "MusicXML vigente de una partitura (última versión guardada o salida del OMR)",
+                "security": _AUTH,
+                "parameters": [_path_param("sheet_key")],
+                "responses": {"200": _response("Partitura", "Score"), "401": _ERROR_401, "404": _ERROR_404},
+            }
+        },
+        "/sheets/{sheet_key}/musicxml": {
+            "put": {
+                "summary": "Guardar el MusicXML corregido como versión nueva (no modifica la salida del OMR)",
+                "security": _AUTH,
+                "parameters": [_path_param("sheet_key")],
+                "requestBody": {
+                    "required": True,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["musicxml"],
+                                "properties": {"musicxml": {"type": "string"}},
+                            }
+                        }
+                    },
+                },
+                "responses": {
+                    "200": _response("Versión guardada", "ScoreVersion"),
+                    "400": _response("MusicXML ausente o inválido", "Error"),
+                    "401": _ERROR_401,
+                    "404": _ERROR_404,
+                },
+            }
+        },
         "/uploads/sheets/{filename}": {
             "get": {
                 "summary": "Descargar el archivo original (imagen, PDF o audio)",
@@ -216,7 +270,7 @@ OPENAPI_SPEC = {
         },
         "/uploads/conversions/{filename}": {
             "get": {
-                "summary": "Descargar el MusicXML resultante",
+                "summary": "Descargar el MusicXML (original o una versión corregida)",
                 "security": _AUTH,
                 "parameters": [_path_param("filename")],
                 "responses": {"200": _response("Archivo"), "401": _ERROR_401, "404": _ERROR_404},

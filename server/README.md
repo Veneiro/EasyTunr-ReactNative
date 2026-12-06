@@ -62,6 +62,8 @@ La referencia completa está en Swagger (`/docs`). Resumen:
 | GET | `/sheets` | Partituras del usuario |
 | PATCH | `/sheets/reorder` | Reordenar partituras |
 | DELETE | `/sheets/<sheet_key>` | Eliminar una partitura y sus archivos |
+| GET | `/sheets/<sheet_key>/score` | MusicXML vigente (última versión corregida o salida del OMR) |
+| PUT | `/sheets/<sheet_key>/musicxml` | Guardar el MusicXML corregido como versión nueva (no pisa la del OMR) |
 | GET | `/uploads/sheets/<file>` · `/uploads/conversions/<file>` | Descargar original o MusicXML |
 
 Todas salvo `/health`, `/docs`, `/register` y `/login` requieren `Authorization: Bearer <token>`. Los errores

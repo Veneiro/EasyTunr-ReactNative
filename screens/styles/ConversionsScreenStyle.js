@@ -92,6 +92,13 @@ export default StyleSheet.create({
     textAlign: "center",
     color: theme.colors.text,
   },
+  cardSubtitle: {
+    fontSize: 13,
+    color: theme.colors.muted,
+    marginTop: -6,
+    marginBottom: 8,
+    textAlign: "center",
+  },
   buttonContainer: {
     flexDirection: "row",
     justifyContent: "space-between",

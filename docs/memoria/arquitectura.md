@@ -128,14 +128,23 @@ classDiagram
     string name
     string filename  // imagen original en uploads/
     string omr  // metadatos (.omr.json: motor, origen, fecha) en conversions/
-    string musicxml  // resultado en conversions/
+    string musicxml  // salida del OMR en conversions/ (nunca se modifica)
+    string engine  // motor que la generó (copisteria | clarity-omr)
+    string reading  // copisteria: confianza por símbolo (.reading.json)
+    Version[] versions  // correcciones del usuario, de la más antigua a la más reciente
     datetime created_at
   }
+  class Version {
+    string musicxml  // <base>.v<n>.musicxml en conversions/
+    datetime saved_at
+  }
   User "1" *-- "0..*" Sheet
+  Sheet "1" *-- "0..*" Version
 ```
 
 - **Identificador de partitura (`sheet_key`):** se deriva de sus archivos; lo usan el borrado y el reordenado.
-- **Pendiente:** versiones del MusicXML corregido (la original del OMR no se pisa), motor usado en cada conversión, y estado de las tareas en Mongo (D4). Si las versiones crecen, conviene sacar las partituras a su propia colección.
+- **Versiones:** guardar desde el editor añade una versión (archivo nuevo) y el editor abre siempre la última; la salida del OMR se conserva para las métricas y para medir cuánto corrige el usuario (diferencia entre la salida del OMR y la última versión).
+- **Pendiente:** estado de las tareas en Mongo (D4). Si las versiones crecen, conviene sacar las partituras a su propia colección.
 
 ## 5. API REST
 
@@ -153,9 +162,10 @@ Especificación completa en `/docs` (Swagger UI) y `/openapi.json`.
 | GET | `/sheets` | Biblioteca del usuario. |
 | PATCH | `/sheets/reorder` | Reordenar (`sheet_keys`). |
 | DELETE | `/sheets/<sheet_key>` | Borrar partitura y archivos. |
-| GET | `/uploads/sheets/<f>` · `/uploads/conversions/<f>` | Descargar imagen original o MusicXML (autenticado). |
+| GET | `/sheets/<sheet_key>/score` | MusicXML vigente (última versión guardada o salida del OMR), para el editor. |
+| PUT | `/sheets/<sheet_key>/musicxml` | Guardar el MusicXML corregido como versión nueva (valida que sea MusicXML bien formado). |
+| GET | `/uploads/sheets/<f>` · `/uploads/conversions/<f>` | Descargar imagen original o MusicXML, original o corregido (autenticado). |
 | GET | `/health` | Comprobación de vida (Docker). |
-| PUT | `/sheets/<sheet_key>/musicxml` | *Pendiente:* guardar versión corregida. |
 
 ## 6. Patrones y decisiones de diseño
 - **Strategy** para los motores OMR: `OMREngine` con `CopisteriaEngine` y `ClarityEngine`, elegidos con `OMR_ENGINE` (D8).

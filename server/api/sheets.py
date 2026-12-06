@@ -1,10 +1,18 @@
-"""Biblioteca de partituras del usuario: listar, reordenar, borrar y descargar archivos."""
+"""Biblioteca de partituras del usuario: listar, reordenar, borrar, editar y descargar archivos."""
 
 import os
 
 from flask import Blueprint, abort, current_app, jsonify, request, send_from_directory
 from flask_jwt_extended import jwt_required
 
+from services.scores import (
+    ScoreError,
+    current_musicxml_file,
+    current_version,
+    read_musicxml,
+    save_version,
+    version_files,
+)
 from services.storage import remove_quietly
 from services.users import get_current_user, get_sheet_key, replace_sheets, serialize_sheet
 
@@ -47,12 +55,7 @@ def reorder_sheets():
 @jwt_required()
 def delete_sheet(sheet_key):
     """Elimina la partitura de la biblioteca y sus archivos asociados en disco."""
-    user = get_current_user()
-    sheets = user.get("sheets", [])
-    target = next((sheet for sheet in sheets if get_sheet_key(sheet) == sheet_key), None)
-    if target is None:
-        return jsonify({"message": "Partitura no encontrada."}), 404
-
+    user, sheets, target = _find_sheet_by_key(sheet_key)
     replace_sheets(user["_id"], [sheet for sheet in sheets if sheet is not target])
 
     uploads = current_app.config["UPLOAD_FOLDER"]
@@ -60,8 +63,47 @@ def delete_sheet(sheet_key):
     remove_quietly(
         *(os.path.join(uploads, target[field]) for field in ("filename", "audio") if target.get(field)),
         *(os.path.join(conversions, target[field]) for field in ("omr", "musicxml", "reading") if target.get(field)),
+        *(os.path.join(conversions, filename) for filename in version_files(target)),
     )
     return jsonify({"message": "Partitura eliminada.", "deleted": serialize_sheet(target)}), 200
+
+
+@sheets_bp.get("/sheets/<sheet_key>/score")
+@jwt_required()
+def get_score(sheet_key):
+    """MusicXML vigente de la partitura (la última versión guardada o la salida del OMR), para el editor."""
+    _, _, sheet = _find_sheet_by_key(sheet_key)
+    filename = current_musicxml_file(sheet)
+    path = os.path.join(current_app.config["CONVERSIONS_FOLDER"], filename or "")
+    if not filename or not os.path.isfile(path):
+        return jsonify({"message": "El MusicXML de esta partitura ya no existe en el servidor."}), 404
+    try:
+        musicxml = read_musicxml(path)
+    except (ScoreError, UnicodeDecodeError, OSError):
+        return jsonify({"message": "No se pudo leer el MusicXML de esta partitura."}), 500
+    return jsonify(
+        {
+            "sheet_key": sheet_key,
+            "name": sheet.get("name"),
+            "engine": sheet.get("engine"),
+            "version": current_version(sheet),
+            "musicxml": musicxml,
+        }
+    ), 200
+
+
+@sheets_bp.put("/sheets/<sheet_key>/musicxml")
+@jwt_required()
+def save_score(sheet_key):
+    """Guarda el MusicXML corregido como versión nueva, sin tocar la salida original del OMR."""
+    user, sheets, sheet = _find_sheet_by_key(sheet_key)
+    musicxml = (request.get_json(silent=True) or {}).get("musicxml")
+    try:
+        version = save_version(sheet, musicxml, current_app.config["CONVERSIONS_FOLDER"])
+    except ScoreError as error:
+        return jsonify({"message": str(error)}), 400
+    replace_sheets(user["_id"], sheets)
+    return jsonify({"message": "Partitura guardada.", "version": current_version(sheet), **version}), 200
 
 
 @sheets_bp.get("/uploads/sheets/<filename>")
@@ -75,10 +117,20 @@ def download_source_file(filename):
 @sheets_bp.get("/uploads/conversions/<filename>")
 @jwt_required()
 def download_conversion(filename):
-    """Descarga el MusicXML (o los metadatos ``.omr.json``) de una partitura del usuario."""
-    sheet = _find_user_sheet(lambda sheet: filename in (sheet.get("musicxml"), sheet.get("omr")))
+    """Descarga el MusicXML (original o una versión corregida) o los metadatos ``.omr.json`` de una partitura."""
+    sheet = _find_user_sheet(lambda sheet: filename in (sheet.get("musicxml"), sheet.get("omr"), *version_files(sheet)))
     extension = os.path.splitext(filename)[1].lower()
     return _send(current_app.config["CONVERSIONS_FOLDER"], filename, sheet, MUSICXML_MIMETYPES.get(extension))
+
+
+def _find_sheet_by_key(sheet_key):
+    """``(usuario, partituras, partitura)`` para ``sheet_key`` del usuario autenticado (404 si no hay)."""
+    user = get_current_user()
+    sheets = user.get("sheets", [])
+    sheet = next((sheet for sheet in sheets if get_sheet_key(sheet) == sheet_key), None)
+    if sheet is None:
+        abort(404, description="Partitura no encontrada.")
+    return user, sheets, sheet
 
 
 def _find_user_sheet(predicate):

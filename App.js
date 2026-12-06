@@ -13,6 +13,7 @@ import { Provider as PaperProvider } from "react-native-paper";
 import AppHeader from "./screens/components/AppHeader";
 import AudioScreen from "./screens/js/AudioScreen";
 import ConversionsScreen from "./screens/js/ConversionsScreen";
+import EditorScreen from "./screens/js/EditorScreen";
 import HomeScreen from "./screens/js/HomeScreen";
 import LoginScreen from "./screens/js/LoginScreen";
 import PhotoConverter from "./screens/js/PhotoConverter";
@@ -131,6 +132,7 @@ export default function App() {
                 <Stack.Screen name="Audio" component={AudioScreen} />
                 <Stack.Screen name="Photo" component={PhotoConverter} />
                 <Stack.Screen name="Conversions" component={ConversionsScreen} />
+                <Stack.Screen name="Editor" component={EditorScreen} />
               </>
             ) : (
               <>

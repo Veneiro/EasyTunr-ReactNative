@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { Platform } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 
 import { authFetchOk, SessionExpiredError } from "../../lib/http";
 import { confirm, notify } from "../../lib/notify";
@@ -8,6 +9,9 @@ import ConversionsScreenView from "../views/ConversionsScreenView";
 /** Clave estable de una partitura (la del servidor, o un respaldo para datos antiguos). */
 const getSheetKey = (sheet, index) =>
   sheet.sheet_key || sheet.musicxml || sheet.filename || `sheet-${index}`;
+
+/** Archivo MusicXML vigente: la última versión corregida o la salida del OMR. */
+const currentMusicXml = (sheet) => sheet.versions?.at(-1)?.musicxml || sheet.musicxml;
 
 /** Nombre de descarga: el nombre de la partitura con la extensión del archivo real. */
 const downloadNameFor = (sheet, filename) => {
@@ -23,41 +27,59 @@ const reportError = (title, error) => {
   }
 };
 
-/** Biblioteca de partituras convertidas: ver, descargar, reordenar y borrar. */
-export default function ConversionsScreen() {
+/** Biblioteca de partituras convertidas: ver, editar, descargar, reordenar y borrar. */
+export default function ConversionsScreen({ navigation }) {
   const [conversions, setConversions] = useState([]);
   // Ruta (/uploads/sheets/...) de la imagen abierta en el modal.
   const [selectedImage, setSelectedImage] = useState(null);
 
-  useEffect(() => {
-    authFetchOk("/sheets", {}, "No se pudieron cargar las conversiones.")
-      .then((response) => response.json())
-      .then((data) =>
-        setConversions(
-          (data.sheets || []).map((sheet, index) => ({
-            ...sheet,
-            sheet_key: getSheetKey(sheet, index),
-          }))
-        )
-      )
-      .catch((error) => reportError("Error", error));
-  }, []);
+  // Se recarga al volver a la pantalla (p. ej. desde el editor, con una versión nueva).
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      authFetchOk("/sheets", {}, "No se pudieron cargar las conversiones.")
+        .then((response) => response.json())
+        .then((data) => {
+          if (cancelled) return;
+          setConversions(
+            (data.sheets || []).map((sheet, index) => ({
+              ...sheet,
+              sheet_key: getSheetKey(sheet, index),
+            }))
+          );
+        })
+        .catch((error) => reportError("Error", error));
+      return () => {
+        cancelled = true;
+      };
+    }, [])
+  );
+
+  const openEditor = useCallback(
+    (sheet) =>
+      navigation.navigate("Editor", {
+        sheetKey: sheet.sheet_key,
+        name: sheet.name || sheet.filename,
+      }),
+    [navigation]
+  );
 
   const downloadMusicXml = useCallback(async (sheet) => {
     if (Platform.OS !== "web") {
       notify("No disponible", "Por ahora la descarga directa solo está disponible en la web.");
       return;
     }
+    const filename = currentMusicXml(sheet);
     try {
       const response = await authFetchOk(
-        `/uploads/conversions/${sheet.musicxml}`,
+        `/uploads/conversions/${filename}`,
         {},
         "No se pudo descargar el archivo."
       );
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = url;
-      link.download = downloadNameFor(sheet, sheet.musicxml);
+      link.download = downloadNameFor(sheet, filename);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -115,6 +137,7 @@ export default function ConversionsScreen() {
       selectedImage={selectedImage}
       onOpenImage={setSelectedImage}
       onCloseImage={() => setSelectedImage(null)}
+      onEdit={openEditor}
       onDownload={downloadMusicXml}
       onDelete={deleteSheet}
       onReorder={reorderSheets}

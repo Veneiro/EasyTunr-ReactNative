@@ -46,8 +46,9 @@ function NoDrag({ children }) {
 }
 
 /** Contenido de una tarjeta de partitura (común a web y nativo). */
-function SheetCard({ sheet, isActive, onOpenImage, onDownload, onDelete }) {
+function SheetCard({ sheet, isActive, onOpenImage, onEdit, onDownload, onDelete }) {
   const isPdf = sheet.filename?.toLowerCase().endsWith(".pdf");
+  const versions = sheet.versions?.length || 0;
 
   return (
     <View style={isActive ? styles.cardActive : null}>
@@ -72,8 +73,20 @@ function SheetCard({ sheet, isActive, onOpenImage, onDownload, onDelete }) {
       )}
 
       <Text style={styles.cardTitle}>{sheet.name || sheet.filename}</Text>
+      {versions > 0 && (
+        <Text style={styles.cardSubtitle}>
+          {versions === 1 ? "1 versión corregida" : `${versions} versiones corregidas`}
+        </Text>
+      )}
 
       <View style={styles.buttonContainer}>
+        {sheet.musicxml && (
+          <NoDrag>
+            <TouchableOpacity style={styles.button} onPress={() => onEdit(sheet)}>
+              <Text style={styles.buttonText}>Editar</Text>
+            </TouchableOpacity>
+          </NoDrag>
+        )}
         <NoDrag>
           <TouchableOpacity style={styles.button} onPress={() => onDownload(sheet)}>
             <Text style={styles.buttonText}>Descargar XML</Text>
@@ -152,13 +165,14 @@ export default function ConversionsScreenView({
   selectedImage,
   onOpenImage,
   onCloseImage,
+  onEdit,
   onDownload,
   onDelete,
   onReorder,
 }) {
   const { width } = useWindowDimensions();
   const numColumns = columnsForWidth(width);
-  const cardProps = { onOpenImage, onDownload, onDelete };
+  const cardProps = { onOpenImage, onEdit, onDownload, onDelete };
   const title = <Text style={styles.title}>Partituras Convertidas</Text>;
   const emptyText = <Text style={styles.emptyText}>No hay partituras convertidas.</Text>;
 
