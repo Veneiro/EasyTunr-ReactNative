@@ -1,0 +1,77 @@
+# Registro de decisiones
+
+> Para los capítulos 3 (Metodología) y 5 (Diseño). Una entrada por decisión: contexto, alternativas, decisión, motivo y consecuencias. El resumen de una línea y el estado están en [TFG_PLANNING.md §3](../TFG_PLANNING.md#3-decisiones); aquí va el razonamiento completo.
+
+<a id="d1"></a>
+## D1 · Plataforma: Expo (React Native) para móvil y web
+- **Fecha:** 5 dic 2026 · **Estado:** decidida.
+- **Contexto:** el proyecto empezó con Expo. Con el tiempo la versión web había ganado peso y se planteó si seguía teniendo sentido o era mejor una web pura (React + Vite). El caso de uso central es el móvil: sacar el teléfono, hacer una foto a la partitura y convertirla.
+- **Alternativas:**
+  - Web pura (React + Vite): más sencilla de desarrollar, pero sin acceso a la cámara o al escáner de documentos del sistema y sin app instalable de verdad.
+  - Apps nativas separadas: duplica el trabajo; inviable para una persona en 3 meses.
+  - **Expo:** un solo código para Android, iOS y web, con acceso al hardware.
+- **Decisión:** Expo.
+- **Motivo:** el móvil es el eje central y Expo permite usar el escáner de documentos y la cámara sin abandonar la web. El editor se resuelve con un componente web compartido (D3).
+- **Consecuencias:** para módulos nativos que no están en Expo Go (escáner, D7) hace falta una development build. Hay que mantener el SDK al día: el 6 dic se actualizó del 55 al 58 porque Expo Go solo admite la última versión.
+
+<a id="d2"></a>
+## D2 · Conversión de audio: fuera de alcance
+- **Fecha:** 5 dic 2026 · **Estado:** decidida.
+- **Contexto:** existe una conversión audio → MusicXML (pYIN, monofónica) de una fase anterior del proyecto.
+- **Decisión:** se mantiene funcionando pero no se amplía; pasa a trabajo futuro.
+- **Motivo:** la transcripción de audio es otro problema de investigación, y repartir el tiempo entre los dos dejaría ambos a medias. El valor del TFG está en foto → MusicXML → corrección.
+- **Consecuencias:** al actualizar dependencias hay que mantenerla viva (el 6 dic se migró de `expo-av`, abandonado, a `expo-audio`).
+
+<a id="d3"></a>
+## D3 · Librería de dibujo del editor: Verovio
+- **Fecha:** 6 dic 2026 · **Estado:** decidida, con pruebas en web y en un móvil real ([E2](experimentos.md#e2)).
+- **Contexto:** el editor es un único componente web usado en la web y, dentro de la app, como *DOM component* de Expo (WebView). Hace falta una librería que dibuje MusicXML en el navegador y permita localizar la nota tocada.
+- **Alternativas:**
+  - **OSMD (OpenSheetMusicDisplay):** JavaScript puro, BSD-3, 0,39 MB comprimido. El reproductor es de pago.
+  - **Verovio:** C++ compilado a WASM, LGPL-3.0, 2,4 MB comprimido. Referencia académica (MEI); da la temporización MIDI.
+  - Escribir un motor propio: fuera de alcance.
+- **Decisión:** Verovio.
+- **Motivo (datos de E2):**
+  - En móvil (CPU ralentizada 4×) el primer dibujo tarda 769 ms frente a 1631 ms de OSMD.
+  - Se lee mejor en pantalla estrecha; con OSMD las notas quedan pequeñas para el dedo.
+  - Ofrece temporización MIDI para reproducir y resaltar notas.
+  - Redibujar tras una edición cuesta lo mismo con las dos.
+- **Consecuencias:**
+  - Ninguna de las dos conserva los ids de las notas del MusicXML. Se asignan ids propios y se emparejan las notas dibujadas con las del XML por compás, voz y orden.
+  - **Fuente de verdad:** el DOM del MusicXML. Cada edición lo modifica y Verovio vuelve a dibujar.
+  - Redibujar la partitura entera cuesta ~0,7 s en un móvil lento: hay que redibujar solo la página visible (RNF-02).
+  - El bundle crece ~2,4 MB. No importa en la app (va empaquetado) y en web se descarga una vez.
+  - **Lección de la integración en nativo:** las funciones que se pasan como props al componente DOM llegan como funciones nuevas en cada render. Si se usan como dependencia de un efecto, el componente se recarga en bucle y pierde las ediciones. Solución: guardarlas en una ref.
+
+<a id="d4"></a>
+## D4 · Cola de tareas
+- **Estado:** pendiente.
+- **Contexto:** las conversiones se ejecutan en hilos y su estado vive en memoria (`TaskRegistry`). Si el servidor se reinicia se pierde, y obliga a un único proceso de Gunicorn.
+- **Alternativas:** persistir el estado en Mongo y seguir con hilos, o RQ + Redis (o Celery).
+- **Inclinación:** estado en Mongo con un `ThreadPoolExecutor`. Resuelve el problema sin añadir otro servicio; RQ queda como mejora si hace falta escalar.
+
+<a id="d5"></a>
+## D5 · Métrica de precisión
+- **Estado:** pendiente (semana B).
+- **Propuesta:** F1 a nivel de nota (altura + duración) alineando por compás, y además **OMR-NED**, la métrica que publica copisteria, para que los números sean comparables con los suyos.
+
+<a id="d6"></a>
+## D6 · Metodología
+- **Estado:** pendiente de formalizar.
+- **Propuesta:** Scrum adaptado a una persona, con sprints de una semana que coinciden con las semanas del planning, tablero en GitHub Projects y el registro de progreso del planning como diario de sprint.
+- **Replanificación del 5 dic:** se documenta en la memoria como ejemplo de adaptación del plan (capítulo 3).
+
+<a id="d7"></a>
+## D7 · Captura en móvil: escáner de documentos del sistema
+- **Estado:** pendiente de prueba.
+- **Contexto:** la calidad de la foto condiciona la del OMR. Los escáneres del sistema (VisionKit en iOS, ML Kit Document Scanner en Android) recortan, enderezan y admiten varias páginas.
+- **Propuesta:** usar un plugin (p. ej. `react-native-document-scanner-plugin`). Requiere development build, no funciona en Expo Go.
+- **Plan B:** cámara normal y preprocesado con OpenCV en el servidor.
+
+<a id="d8"></a>
+## D8 · Motor OMR intercambiable: Clarity-OMR y copisteria
+- **Fecha:** 5 dic 2026 · **Estado:** decidida ([E1](experimentos.md#e1)); el motor por defecto se elegirá con la comparativa de la semana H.
+- **Contexto:** Clarity-OMR funciona pero es lento en CPU (166 s por página) y no da posiciones de las notas. copisteria (el motor bajo el escáner de la app Aria) es mucho más rápido y da caja y confianza por símbolo.
+- **Decisión:** los dos motores detrás de una misma interfaz (patrón Strategy), elegibles por configuración.
+- **Motivo:** en E1 tienen errores distintos: Clarity falla el compás, y copisteria se deja notas en algunos compases. Compararlos con métricas es en sí un resultado del TFG, y las coordenadas de copisteria permiten las funciones RF-39 y RF-40.
+- **Consecuencias:** hay que definir la interfaz común (entrada imagen/PDF → MusicXML + metadatos opcionales: cajas y confianza) y guardar qué motor generó cada partitura.

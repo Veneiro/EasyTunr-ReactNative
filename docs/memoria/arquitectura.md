@@ -1,0 +1,167 @@
+# Arquitectura
+
+> Borrador para el capítulo 5 (Diseño). Estado a 6 dic 2026. Lo que aún no existe se marca como *pendiente*.
+
+## 1. Visión general
+
+Cliente–servidor. Un único cliente Expo (React Native) para Android, iOS y web, y un backend Flask que expone una API REST y delega el reconocimiento en motores OMR que se ejecutan como subprocesos.
+
+```mermaid
+flowchart TB
+  subgraph Cliente["Cliente Expo (Android · iOS · web)"]
+    UI["Pantallas<br/>(screens/js · views · styles)"]
+    LIB["lib/<br/>authFetch · sesión · conversiones"]
+    ED["Editor compartido<br/>ScoreView.dom.js + Verovio (WASM)"]
+    UI --> LIB
+    UI --> ED
+  end
+
+  subgraph Servidor["Backend Flask (Docker)"]
+    API["api/ · blueprints HTTP<br/>auth · conversions · sheets · docs"]
+    SRV["services/<br/>usuarios · almacenamiento · tareas<br/>conversión de imagen y audio"]
+    OMR["omr/ · OMRPipeline<br/>(motor intercambiable, pendiente: D8)"]
+    API --> SRV --> OMR
+  end
+
+  CL["Clarity-OMR<br/>(subproceso Python)"]
+  CP["copisteria<br/>(pendiente)"]
+  DB[("MongoDB<br/>usuarios + partituras")]
+  FS[("Disco<br/>uploads/ · conversions/")]
+
+  LIB -- "HTTPS · JSON · JWT" --> API
+  OMR --> CL
+  OMR -.-> CP
+  SRV --> DB
+  SRV --> FS
+```
+
+### Capas del backend
+| Capa | Carpeta | Responsabilidad |
+|------|---------|-----------------|
+| API | `server/api/` | Solo HTTP: validar la petición, llamar al servicio, devolver JSON. Errores siempre como `{"message": ...}`. |
+| Servicios | `server/services/` | Lógica de negocio: usuarios y partituras, guardar archivos, registro de tareas, normalizar imágenes, conversión de audio. |
+| OMR | `server/omr/` | Ejecutar el motor de reconocimiento como subproceso y traducir sus errores (`OMRError`). |
+| Infraestructura | `server/extensions.py`, `config.py` | Mongo, bcrypt, JWT, configuración desde `.env`. |
+
+### Cliente
+- **Lógica, vista y estilos separados** en cada pantalla (`screens/js`, `screens/views`, `screens/styles`).
+- **Toda petición autenticada** pasa por `lib/http.js` (`authFetch`), que añade el token, lo renueva y cierra la sesión si caduca.
+- **Editor:** un componente web (`'use dom'`). En web es un componente React normal; en Android/iOS, Expo lo monta en un WebView. El estado de la edición vive dentro del componente; la parte nativa solo le pasa el MusicXML y recibe avisos (ver [decisiones.md](decisiones.md#d3)).
+
+## 2. Flujo de una conversión
+
+```mermaid
+sequenceDiagram
+  actor U as Usuario
+  participant App as App (móvil/web)
+  participant API as API Flask
+  participant T as TaskRegistry
+  participant W as Hilo de conversión
+  participant OMR as Motor OMR
+  participant DB as MongoDB
+
+  U->>App: Captura y confirma
+  App->>API: POST /upload/photo (imagen o PDF)
+  API->>T: crear tarea (dueño = usuario)
+  API->>W: lanzar hilo
+  API-->>App: 202 {task_id}
+  W->>W: normalizar imagen (EXIF, ≤3500 px, PNG)
+  W->>OMR: transcribir (subproceso)
+  loop cada pocos segundos
+    App->>API: GET /conversion_status/{task_id}
+    API->>T: estado (solo si es del usuario)
+    API-->>App: pending / processing
+  end
+  OMR-->>W: MusicXML
+  W->>DB: añadir partitura a la biblioteca
+  W->>T: completed + URL del MusicXML
+  App->>API: GET /conversion_status/{task_id}
+  API-->>App: completed
+  App-->>U: Aviso y abrir en el editor
+```
+
+**Limitación actual (D4):** el registro de tareas está en memoria. Si el servidor se reinicia se pierden las tareas en curso, y obliga a usar un solo proceso de Gunicorn (1 worker, 4 hilos). Pendiente: persistir el estado en Mongo.
+
+## 3. Despliegue
+
+```mermaid
+flowchart LR
+  subgraph Movil["Móvil"]
+    APP["App Expo<br/>(Expo Go o development build)"]
+  end
+  subgraph PC["PC de desarrollo (Windows)"]
+    METRO["Metro (Expo)<br/>:8081"]
+    NAV["Navegador<br/>(versión web)"]
+    subgraph WSL["WSL 2 · Ubuntu"]
+      subgraph DC["Docker Compose"]
+        S["easytunr-server<br/>Gunicorn + Flask + Clarity<br/>:5000"]
+        M[("easytunr-mongo<br/>mongo:7")]
+      end
+    end
+  end
+  APP -- "bundle JS" --> METRO
+  APP -- "API :5000 (red local)" --> S
+  NAV --> METRO
+  NAV -- "API :5000" --> S
+  S --> M
+```
+
+- **Backend:** `docker-compose.yml` (servidor + Mongo) y, opcionalmente, `docker-compose.gpu.yml` para usar la GPU NVIDIA. Se gestiona con `wsl-up.sh`, `wsl-down.sh` y `wsl-logs.sh`.
+- **Pesos del modelo:** no están en git (tamaño); hay que copiarlos a `server/clarity/` en cada máquina.
+- **Cliente nativo:** `android/` e `ios/` no se versionan; se generan desde `app.json` con `npx expo prebuild` (Continuous Native Generation).
+- **Pendiente:** despliegue en un servidor accesible desde internet (semanas I–J).
+
+## 4. Modelo de datos
+
+MongoDB, colección `users`. Las partituras van embebidas en el usuario (una lista ordenada; el orden es el de la biblioteca).
+
+```mermaid
+classDiagram
+  class User {
+    ObjectId _id
+    string email
+    string password  // hash bcrypt
+    Sheet[] sheets
+  }
+  class Sheet {
+    string type  // "omr" | "audio"
+    string name
+    string filename  // imagen original en uploads/
+    string omr  // metadatos (.omr.json: motor, origen, fecha) en conversions/
+    string musicxml  // resultado en conversions/
+    datetime created_at
+  }
+  User "1" *-- "0..*" Sheet
+```
+
+- **Identificador de partitura (`sheet_key`):** se deriva de sus archivos; lo usan el borrado y el reordenado.
+- **Pendiente:** versiones del MusicXML corregido (la original del OMR no se pisa), motor usado en cada conversión, y estado de las tareas en Mongo (D4). Si las versiones crecen, conviene sacar las partituras a su propia colección.
+
+## 5. API REST
+
+Especificación completa en `/docs` (Swagger UI) y `/openapi.json`.
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| POST | `/register` | Crear cuenta. |
+| POST | `/login` | Iniciar sesión → token JWT. |
+| GET | `/user` | Usuario actual. |
+| POST | `/auth/refresh` | Renovar el token. |
+| POST | `/upload/photo` | Subir imagen o PDF y lanzar la conversión → `202 {task_id}`. |
+| POST | `/upload/audio` | Subir audio y lanzar la conversión (fuera de alcance, se mantiene). |
+| GET | `/conversion_status/<task_id>` | Estado de una conversión (solo del propio usuario). |
+| GET | `/sheets` | Biblioteca del usuario. |
+| PATCH | `/sheets/reorder` | Reordenar (`sheet_keys`). |
+| DELETE | `/sheets/<sheet_key>` | Borrar partitura y archivos. |
+| GET | `/uploads/sheets/<f>` · `/uploads/conversions/<f>` | Descargar imagen original o MusicXML (autenticado). |
+| GET | `/health` | Comprobación de vida (Docker). |
+| PUT | `/sheets/<sheet_key>/musicxml` | *Pendiente:* guardar versión corregida. |
+
+## 6. Patrones y decisiones de diseño
+- **Strategy** para los motores OMR (Clarity, copisteria) detrás de `OMRPipeline` (pendiente, D8).
+- **Command** para deshacer/rehacer en el editor (pendiente).
+- **Fuente de verdad única en el editor:** el DOM del MusicXML; Verovio solo dibuja. Así el formato que se guarda y se exporta es el mismo que se edita.
+- **Proceso asíncrono con sondeo** (`202` + `task_id` + `GET` de estado) en vez de mantener abierta la petición durante la conversión.
+- **Componente web compartido** (DOM component) para no escribir el editor dos veces.
+
+Detalle y alternativas descartadas en [decisiones.md](decisiones.md).

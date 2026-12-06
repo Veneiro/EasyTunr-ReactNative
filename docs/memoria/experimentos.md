@@ -1,0 +1,88 @@
+# Experimentos y mediciones
+
+> Para los capítulos 2 (Estado del arte) y 8 (Evaluación). Cada experimento indica fecha, qué se probó (con versiones), la entrada, el método y los resultados, para poder repetirlo y citarlo. Son pruebas exploratorias con una sola partitura; la evaluación formal, con un conjunto de prueba y métricas, es la de la semana H.
+
+## Material común
+- **Partitura de prueba:** «Días de verano», particella de helicón (bombardino/tuba). Escaneada, 1700×2346 px, una página, 62 compases según el recuento a mano (los tres motores dan 61; pendiente de revisar con la referencia), sol mayor, 4/4.
+- **Máquina:** PC de desarrollo con Windows 11 + WSL 2 (Ubuntu) + Docker, sin GPU en los contenedores (la RTX 3070 Ti no está configurada en Docker), así que todo se ejecuta en CPU.
+
+<a id="e1"></a>
+## E1 · Clarity-OMR frente a copisteria (5 dic 2026)
+
+**Objetivo:** decidir si copisteria entra como segundo motor (D8).
+
+**Qué se probó:**
+- Clarity-OMR, la versión integrada en `server/clarity/`, a través del backend real (subida, sondeo y descarga).
+- copisteria (commit `2be4a9d`), con sus detectores `copista-2m` y `copista-28m`, en un contenedor Docker propio (`python:3.12-slim`, PyTorch CPU).
+
+**Método:**
+1. La misma imagen a los tres.
+2. Tiempo de pared de la conversión (en copisteria incluye arrancar el contenedor).
+3. El MusicXML resultante se analiza con music21: compases, armadura, compás y notas.
+4. Diff compás a compás entre motores.
+
+**Resultados:**
+
+| | Clarity-OMR | copista-2m | copista-28m |
+|---|---|---|---|
+| Tiempo (CPU) | 166 s | **10 s** | 28 s |
+| Compases | 61 | 61 | 61 |
+| Armadura | ✅ | ✅ | ✅ |
+| Compás | ❌ 2/2 | ✅ 4/4 | ✅ 4/4 |
+| Notas / silencios | 280 / 4 | 277 / 3 | 275 / 3 |
+| Compases distintos de Clarity | — | 4 | 6 |
+| Coordenadas por nota | ❌ (solo caja del pentagrama) | ✅ | ✅ |
+| Confianza por símbolo | ❌ (interna, no se exporta) | ✅ | ✅ |
+
+- **En los compases donde difieren**, copisteria se deja una nota (p. ej. compás 7: falta un do5 corchea) y el compás queda incompleto. Clarity acierta las notas pero lee el compás como 2/2.
+- **Salida de copisteria:** `reading.json` da por cada símbolo su clase, la confianza (`p`, `det`), el pentagrama y el compás, la voz y el onset. Las cajas en píxeles están en el `.html` (`SYMS`, con el mismo índice) y en `changes`.
+
+**Conclusiones:**
+- Los dos motores tienen errores distintos y complementarios.
+- copisteria es entre 6 y 16 veces más rápido y da lo necesario para resaltar notas dudosas y enlazar imagen y nota.
+- Comprobar si cada compás suma lo que indica el compás detectaría automáticamente los fallos de copisteria (RF-38).
+
+**Para repetirlo:** imagen en `server/uploads/` (el nombre del archivo es un UUID). copisteria: `docker run --rm -v <in>:/in -v <out>:/out copisteria-lab python -m copisteria.pipeline /in/dias.jpeg --out /out/2m --detector 2m`.
+
+<a id="e2"></a>
+## E2 · Verovio frente a OSMD para el editor (6 dic 2026)
+
+**Objetivo:** elegir la librería de dibujo del editor (D3).
+
+**Qué se probó:** Verovio 6.4.1 (WASM) y OpenSheetMusicDisplay 3.0.0. Una página de prueba con los dos lado a lado; después, Verovio dentro de la app como DOM component de Expo (SDK 58).
+
+**Método:**
+1. Cargar el MusicXML de Clarity de E1 (284 notas y silencios) y el de copista-2m.
+2. Asignar un id propio a cada `<note>` y emparejar las notas dibujadas con las del XML.
+3. Simular un clic real del ratón sobre una nota, subirla dos semitonos editando el XML y redibujar.
+4. Medir con `performance.now()` en Chromium sin interfaz: en PC, y con un viewport de 390 px y la CPU ralentizada 4× (aprox. un Android de gama media).
+5. Probar el componente final en la app web y en un móvil real con Expo Go.
+
+**Resultados:**
+
+| | Verovio 6.4.1 | OSMD 3.0.0 |
+|---|---|---|
+| Primer dibujo, PC | 263 ms | 285 ms |
+| Primer dibujo, móvil simulado (CPU 4×) | **769 ms** | 1631 ms |
+| Redibujar tras una edición, PC | 70–90 ms | 90–110 ms |
+| Redibujar tras una edición, móvil simulado | ~735 ms | ~775 ms |
+| Notas emparejadas con el XML | 284/284 (por orden) | 284/284 (por orden) |
+| Conserva los ids del MusicXML | ❌ | ❌ |
+| Tamaño comprimido | 2,4 MB (incluye WASM) | 0,39 MB |
+| Licencia | LGPL-3.0 | BSD-3 |
+
+- **Dentro de la app (web, SDK 58):** carga del WASM 176 ms, primer dibujo 216 ms, edición 62 ms.
+- **En un móvil real (Expo Go):** se ve y se edita correctamente una vez corregido el bucle de recarga descrito en D3. Tiempos en el dispositivo: *pendiente de anotar*.
+
+**Conclusiones:**
+- Verovio arranca el doble de rápido en móvil y se lee mejor en pantalla estrecha.
+- En las dos librerías, redibujar toda la partitura en cada edición es demasiado lento en móvil, así que hay que redibujar solo la página visible.
+- Que ninguna conserve los ids obliga a tener un modelo propio de identificación de notas en el editor.
+
+**Para repetirlo:** el componente es `screens/components/ScoreView.dom.js`; la página comparativa se puede rehacer con los dos paquetes de npm y el MusicXML de E1.
+
+## Pendientes
+- **E3** · Precisión con el conjunto de prueba (F1 de notas + OMR-NED) por motor (semana B y semana H).
+- **E4** · A/B de captura: foto sin tratar, escáner de documentos y preprocesado OpenCV, por condición: plana, inclinada, poca luz, curvada (semana F–G).
+- **E5** · Comparativa con otras herramientas (Aria/ScoreScanner, Audiveris…) (semana H).
+- **E6** · Estudio con usuarios: tiempo de corrección y SUS (semana H).

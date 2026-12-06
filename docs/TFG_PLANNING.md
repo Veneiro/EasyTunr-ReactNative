@@ -56,8 +56,8 @@
 
 | # | Decisión | Propuesta | Estado |
 |---|----------|-----------|--------|
-| D1 | Plataforma | Expo (React Native): app móvil para captura y revisión + web para corrección cómoda; editor compartido como componente web (DOM component en nativo). Se descartó migrar a React + Vite porque el móvil es el eje central (5 dic). | ✅ decidido · ⏳ comentar con tutor |
-| D2 | Audio → MusicXML | Congelado, trabajo futuro | ⏳ confirmar con tutor |
+| D1 | Plataforma | Expo (React Native): app móvil para captura y revisión + web para corrección cómoda; editor compartido como componente web (DOM component en nativo). Se descartó migrar a React + Vite porque el móvil es el eje central (5 dic). | ✅ decidido |
+| D2 | Audio → MusicXML | Congelado, trabajo futuro | ✅ decidido |
 | D3 | Librería de dibujo del editor | **Verovio** (toolkit WASM). El MusicXML (DOM) es la fuente de verdad; Verovio solo dibuja. Frente a OSMD: arranca el doble de rápido en móvil, se lee mejor en pantalla estrecha y da la temporización MIDI (para reproducir y resaltar). Como contrapartida pesa más (2,4 MB comprimido frente a 0,39 MB) y es LGPL-3.0. | ✅ decidido (6 dic, probado en web y en un móvil real) |
 | D4 | Cola de tareas | Persistir estado en Mongo (+ hilo/ThreadPool) o RQ+Redis | ⏳ |
 | D5 | Métrica de precisión | F1 a nivel de nota (altura+duración) por compás; opcional TEDn / musicdiff | ⏳ |
@@ -106,8 +106,8 @@
 - [x] Comprobar si Clarity da coordenadas o confianza por símbolo (para lo que te diferencia 1 y 2).
 - [x] Prueba rápida de **copisteria** (2m y 28m) en Docker con las mismas partituras que Clarity: calidad, tiempo, y formato de `reading.json` (cajas/confianza por símbolo, compás) → D8.
 - [ ] Prueba rápida del escáner de documentos nativo en un development build (D7).
-- [ ] Borrador de requisitos (RF, RNF, casos de uso / historias de usuario) y diagrama de arquitectura (componentes + despliegue).
-- [ ] Reunión con tutor: alcance (§2), D1, D2, D6 y **fechas de depósito y defensa**.
+- [x] Borrador de requisitos (RF, RNF, casos de uso) y diagramas de arquitectura (componentes, despliegue, secuencia, datos) → [docs/memoria/](memoria/README.md).
+- [ ] Consultar la normativa de TFG de la escuela: **fechas de depósito y defensa**, formato y plantilla de la memoria, y qué trámites necesitan la firma del tutor.
 - [ ] Crear tablero en GitHub Projects con las tareas de este documento.
 
 ### Semana B · 12–18 dic — Pipeline robusto + base de evaluación
@@ -151,7 +151,7 @@
 - [ ] Manual de usuario e instalación (anexos).
 
 ### Semana K · 9 – 15 feb — Cierre
-- [ ] Revisión del tutor y correcciones.
+- [ ] Revisión completa de la memoria (lectura propia en frío y, si es posible, de otra persona) y correcciones.
 - [ ] Diapositivas de la defensa + ensayo.
 - [ ] Depósito.
 
@@ -172,6 +172,8 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
 9. Conclusiones y trabajo futuro
 - Anexos: manual de usuario, manual de instalación, API (Swagger)
 
+> El material de trabajo para cada capítulo está en [docs/memoria/](memoria/README.md) (requisitos, arquitectura, decisiones, experimentos).
+>
 > Escribirla **de forma incremental cada semana**. Una memoria completa cuesta 3–4 semanas de trabajo efectivo.
 
 ---
@@ -185,7 +187,8 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
 | Conversión lenta sin GPU | Cola asíncrona + progreso; GPU opcional (`docker-compose.gpu.yml`) |
 | Builds nativos (development build, firma iOS) dan problemas | Priorizar Android para la demo y el estudio; iOS si hay tiempo |
 | Pocas personas para el estudio | Reclutar pronto (conservatorio, bandas, amigos músicos) — empezar en las semanas C–E |
-| Fecha de depósito antes de lo previsto | Confirmar en la semana A y comprimir H–K |
+| Fecha de depósito antes de lo previsto | Confirmar en la normativa de la escuela (semana A) y comprimir H–K |
+| Tutor sin seguimiento | Decisiones y resultados justificados por escrito en [docs/memoria/](memoria/README.md); avisarle por correo con antelación de los trámites que necesitan su firma (depósito) y guardar esos correos |
 | Ya no hay colchón (Navidad se usa para trabajar) | Seguir el orden de recorte de §5 sin dudar |
 
 ---
@@ -197,3 +200,4 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
 - **2026-12-05** · Replanificación: el móvil vuelve a ser el eje central (captura con escáner de documentos + revisión), se mantiene Expo (D1) con el editor como componente web compartido, Aria entra como referencia y rival en la comparativa, calendario reajustado (~2 semanas de retraso, Navidad pasa a ser de trabajo). Siguiente: commits de la limpieza y tareas de la semana A.
 - **2026-12-05** · Conversión real con Clarity en Docker (CPU) de «Días de verano» (Helicón, escaneada): 166 s, 61 compases, armadura bien, compás leído como 2/2 en vez de 4/4, notas casi perfectas. Clarity no da coordenadas por nota (solo la caja del pentagrama en la etapa A). Prueba de copisteria con la misma imagen: copista-2m tarda 10 s y copista-28m 28 s (CPU, contando el arranque del contenedor). Compás 4/4 y armadura bien, 61 compases; los dos motores solo difieren en 4–6 compases, y en todos ellos copisteria se deja una nota y el compás queda incompleto. Clarity acierta esos compases. `reading.json` da por símbolo la clase, la confianza (`p`, `det`), el pentagrama/compás, la voz y el onset; las cajas en píxeles están en el `.html` (`SYMS`, con el mismo índice) y en `changes`. Esto cubre el resaltado de notas dudosas y la navegación imagen↔nota. Conclusión: copisteria se adopta como segundo motor (D8), mucho más rápido y con coordenadas; Clarity, más fiel en notas. Siguiente: prueba Verovio/OSMD y del escáner de documentos.
 - **2026-12-06** · Prueba del editor (D3 → Verovio). Comparativa en web con la salida de Clarity: primer dibujo 263 ms (Verovio) frente a 285 ms (OSMD) en PC, y 769 ms frente a 1631 ms con la CPU ralentizada 4×; redibujar tras una edición, 70–90 ms en PC y ~0,7 s en móvil lento con las dos librerías; ninguna conserva los ids del MusicXML. Creado `ScoreView.dom.js` (componente DOM de Expo con Verovio: tocar nota con tolerancia, transponer y avisar a la parte nativa), probado en la app web y en un móvil real con Expo Go. Lección: en nativo, las funciones que se pasan como props llegan nuevas en cada render, así que no pueden ser dependencias de efectos (provocaban un bucle de recarga que deshacía las ediciones). Actualizado el proyecto al SDK 58 (React Native 0.88, React 19.3, Node 26): `expo-av` sustituido por `expo-audio`, iconos con `@react-native-vector-icons`, dependencias que faltaban instaladas y `android/`/`ios/` fuera de git (se generan con prebuild); `expo-doctor` sin avisos. Siguiente: prueba del escáner de documentos (D7) y requisitos y arquitectura para el tutor.
+- **2026-12-06** · Documentación para la memoria en `docs/memoria/`: requisitos (RF/RNF con estado, casos de uso), arquitectura (componentes, secuencia de una conversión, despliegue, modelo de datos, API), registro de decisiones D1–D8 con su razonamiento y experimentos E1 (Clarity frente a copisteria) y E2 (Verovio frente a OSMD) con método y datos. El planning deja de depender de reuniones con el tutor. Siguiente: prueba del escáner de documentos (D7) y consultar la normativa de TFG (fechas).

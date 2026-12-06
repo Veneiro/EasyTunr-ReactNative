@@ -1,0 +1,118 @@
+# Requisitos
+
+> Borrador para el capítulo 4 (Análisis). Estado a 6 dic 2026.
+> **Estado:** ✅ implementado · 🟡 parcial · ⏳ pendiente · 💡 opcional (si da tiempo).
+
+## 1. Actores
+
+| Actor | Descripción |
+|-------|-------------|
+| Usuario no registrado | Puede registrarse e iniciar sesión. |
+| Usuario | Músico (estudiante, intérprete de banda/orquesta, profesor) que quiere pasar una partitura en papel a formato digital editable. Usa sobre todo el móvil para capturar y la web para corregir con calma. |
+| Motor OMR | Sistema externo (Clarity-OMR, copisteria) que convierte una imagen en MusicXML. Se ejecuta en el servidor. |
+
+## 2. Requisitos funcionales
+
+### Cuenta y sesión
+| ID | Requisito | Estado |
+|----|-----------|--------|
+| RF-01 | Registrarse con correo y contraseña (mínimo 6 caracteres). | ✅ |
+| RF-02 | Iniciar y cerrar sesión. | ✅ |
+| RF-03 | Mantener la sesión: renovación del token y cierre por inactividad o caducidad. | ✅ |
+
+### Captura y conversión
+| ID | Requisito | Estado |
+|----|-----------|--------|
+| RF-10 | Capturar una partitura con el escáner de documentos del sistema (recorte, perspectiva, varias páginas). | ⏳ (D7) |
+| RF-11 | Subir una foto desde la cámara o la galería. | ✅ |
+| RF-12 | Subir un PDF (también multipágina). | 🟡 (Clarity acepta PDF de varias páginas; sin probar de extremo a extremo) |
+| RF-13 | Poner nombre a la partitura al subirla. | ✅ |
+| RF-14 | Convertir la imagen a MusicXML de forma asíncrona y ver el progreso (estado y tiempo transcurrido). | ✅ |
+| RF-15 | Preprocesar en el servidor las fotos que no vienen del escáner (perspectiva, enderezado, contraste). | ⏳ |
+| RF-16 | Elegir el motor OMR (Clarity-OMR o copisteria), por configuración del servidor. | ⏳ (D8) |
+| RF-17 | Que el estado de una conversión sobreviva a un reinicio del servidor. | ⏳ (D4) |
+
+### Biblioteca
+| ID | Requisito | Estado |
+|----|-----------|--------|
+| RF-20 | Ver la lista de partituras convertidas con miniatura de la imagen original. | ✅ |
+| RF-21 | Reordenar la lista (arrastrar en web y en móvil). | ✅ |
+| RF-22 | Borrar una partitura y sus archivos. | ✅ |
+| RF-23 | Descargar el MusicXML. | ✅ |
+
+### Editor de corrección
+| ID | Requisito | Estado |
+|----|-----------|--------|
+| RF-30 | Ver la partitura convertida en el editor, igual en web y en móvil. | 🟡 (visor con Verovio; falta integrarlo en la biblioteca) |
+| RF-31 | Seleccionar una nota o silencio con ratón, teclado o toque. | 🟡 (ratón y toque) |
+| RF-32 | Cambiar altura, duración y alteración de una nota. | 🟡 (altura por semitonos) |
+| RF-33 | Insertar y borrar notas y silencios. | ⏳ |
+| RF-34 | Cambiar armadura y compás. | ⏳ |
+| RF-35 | Deshacer y rehacer. | ⏳ |
+| RF-36 | Guardar la versión corregida sin perder la salida original del OMR. | ⏳ |
+| RF-37 | Exportar a MusicXML, MIDI y PDF (en móvil, compartir). | ⏳ |
+| RF-38 | Avisar de compases cuya duración no cuadra con el compás (errores típicos del OMR). | ⏳ |
+| RF-39 | Ver la imagen original junto al editor, con el compás seleccionado resaltado. | 💡 |
+| RF-40 | Resaltar los símbolos con poca confianza del modelo (copisteria la da por símbolo). | 💡 |
+| RF-41 | Reproducir la partitura (MIDI). | 💡 |
+
+### Fuera de alcance
+Conversión de audio a MusicXML (el código existente se mantiene pero no se amplía), reconocimiento en el dispositivo sin conexión, entrenar modelos OMR, editor de composición completo y publicación en tiendas. Se justifican en [decisiones.md](decisiones.md).
+
+## 3. Requisitos no funcionales
+
+| ID | Categoría | Requisito | Cómo se comprueba |
+|----|-----------|-----------|-------------------|
+| RNF-01 | Portabilidad | Una sola base de código para Android, iOS y web; el editor es un único componente web. | Mismo componente probado en web y en móvil (hecho, ver [experimentos.md](experimentos.md#e2)). |
+| RNF-02 | Rendimiento | El editor dibuja una partitura de una página en < 1 s en un móvil de gama media, y una edición se ve en < 300 ms. | Medición en el dispositivo. Hoy: ~0,8 s de primer dibujo y ~0,7 s por edición con la CPU ralentizada 4×, así que hace falta redibujar solo la página visible. |
+| RNF-03 | Rendimiento | Una conversión de una página termina en < 60 s en CPU. | Medición en el servidor. Hoy: Clarity 166 s, copisteria 10–28 s. |
+| RNF-04 | Precisión | Medir la precisión de cada motor con un conjunto de prueba propio (F1 de notas y OMR-NED) y la mejora por captura/preprocesado. | Script `eval/evaluate.py` (semana B). |
+| RNF-05 | Usabilidad | Corregir una partitura en el editor debe ser más rápido que escribirla desde cero; SUS ≥ 70 en el estudio con usuarios. | Estudio con usuarios (semana H). |
+| RNF-06 | Seguridad | Contraseñas con bcrypt; API con JWT; cada usuario solo accede a sus partituras y tareas; errores de la API sin detalles internos. | Pruebas de la API. |
+| RNF-07 | Mantenibilidad | Arquitectura por capas (API → servicios → motores OMR); lint y formato automáticos (ESLint, Prettier, Ruff); convenciones documentadas. | CI (semana G). |
+| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. |
+| RNF-09 | Despliegue | Backend reproducible con Docker Compose; GPU opcional. | `docker compose up` en una máquina limpia. |
+| RNF-10 | Extensibilidad | Añadir un motor OMR nuevo sin tocar la API (patrón Strategy). | Segundo motor (copisteria) añadido así. |
+| RNF-11 | Licencias | Dependencias compatibles con la publicación del código (Verovio LGPL-3.0, copisteria Apache-2.0). | Revisión de licencias. |
+
+## 4. Casos de uso principales
+
+```mermaid
+flowchart LR
+  U((Usuario))
+  U --- CU1[CU-1 Escanear y convertir una partitura]
+  U --- CU2[CU-2 Revisar y corregir una partitura]
+  U --- CU3[CU-3 Gestionar la biblioteca]
+  U --- CU4[CU-4 Exportar o compartir]
+  CU1 -.-> OMR((Motor OMR))
+```
+
+### CU-1 · Escanear y convertir una partitura (móvil)
+- **Precondición:** sesión iniciada.
+- **Flujo principal:**
+  1. El usuario pulsa «Escanear partitura».
+  2. Captura una o varias páginas con el escáner del sistema, que recorta y endereza.
+  3. Pone nombre (opcional) y confirma.
+  4. La app sube el archivo y muestra el progreso.
+  5. El servidor convierte con el motor configurado y guarda el resultado en la biblioteca.
+  6. La app avisa y ofrece abrir la partitura en el editor (CU-2).
+- **Alternativas:**
+  - 2a. Elegir una foto de la galería o un PDF; el servidor la preprocesa.
+  - 5a. La conversión falla: se muestra el motivo y se puede reintentar.
+  - 4a. La sesión caduca: se vuelve al login.
+
+### CU-2 · Revisar y corregir una partitura
+- **Precondición:** la partitura está en la biblioteca.
+- **Flujo principal:**
+  1. El usuario abre la partitura en el editor.
+  2. El editor marca los compases sospechosos (duración incorrecta, poca confianza).
+  3. El usuario selecciona una nota y cambia su altura, duración o alteración, o la borra o inserta otra.
+  4. Puede deshacer y rehacer.
+  5. Guarda: el servidor crea una versión nueva y conserva la original.
+- **Alternativas:** 5a. Sale sin guardar: el editor avisa.
+
+### CU-3 · Gestionar la biblioteca
+Listar con miniaturas, reordenar arrastrando y borrar con confirmación.
+
+### CU-4 · Exportar o compartir
+Descargar MusicXML; exportar MIDI/PDF; en móvil, compartir con otras apps (MuseScore, correo…).
