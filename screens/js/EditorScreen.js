@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { authFetchOk, SessionExpiredError } from "../../lib/http";
 import EditorScreenView from "../views/EditorScreenView";
@@ -17,6 +17,11 @@ export default function EditorScreen({ route }) {
   const [score, setScore] = useState(null);
   const [error, setError] = useState(null);
   const [selectedMeasure, setSelectedMeasure] = useState(null);
+  // Estado del editor (componente web): "opening" (cargando el WebView/bundle),
+  // "loading" (cargando Verovio), "ready" o "error".
+  const [editorStatus, setEditorStatus] = useState({ phase: "opening", message: null });
+  const [openedAt] = useState(() => Date.now());
+  const openLoggedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,10 +65,35 @@ export default function EditorScreen({ route }) {
     [sheetKey]
   );
 
-  // Eventos del editor (componente web): solo interesa el compás seleccionado.
-  const handleEditorEvent = useCallback(async (event) => {
-    if (event?.type === "measure") setSelectedMeasure(String(event.number));
-  }, []);
+  // Eventos del editor (componente web): fase de carga y compás seleccionado.
+  const handleEditorEvent = useCallback(
+    async (event) => {
+      switch (event?.type) {
+        case "loading":
+          setEditorStatus({ phase: "loading", message: null });
+          break;
+        case "ready":
+          setEditorStatus({ phase: "ready", message: null });
+          if (!openLoggedRef.current) {
+            openLoggedRef.current = true;
+            // Para medir la apertura en un build de producción (adb logcat / consola del navegador).
+            console.info(
+              `[editor] abierto en ${Date.now() - openedAt} ms ` +
+                `(Verovio ${event.loadMs} ms, dibujo ${event.renderMs} ms, ${event.notes} notas)`
+            );
+          }
+          break;
+        case "error":
+          setEditorStatus({ phase: "error", message: event.message });
+          break;
+        case "measure":
+          setSelectedMeasure(String(event.number));
+          break;
+        default:
+      }
+    },
+    [openedAt]
+  );
 
   // Caja del compás seleccionado en la imagen original (si el motor la dio).
   const selectedBox = useMemo(
@@ -82,6 +112,8 @@ export default function EditorScreen({ route }) {
       onEditorEvent={handleEditorEvent}
       selectedMeasure={selectedMeasure}
       selectedBox={selectedBox}
+      editorStatus={editorStatus}
+      openedAt={openedAt}
     />
   );
 }

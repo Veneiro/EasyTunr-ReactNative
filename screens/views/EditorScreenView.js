@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 
+import EditorLoadingOverlay from "../components/EditorLoadingOverlay";
 import PageImageView from "../components/PageImageView";
 import ScoreView from "../components/ScoreView.dom";
 import styles from "../styles/EditorScreenStyle";
-import { theme } from "../styles/theme";
 
 /** A partir de este ancho la imagen va al lado del editor; por debajo, debajo. */
 const SIDE_BY_SIDE_MIN_WIDTH = 900;
@@ -23,6 +23,8 @@ export default function EditorScreenView({
   onEditorEvent,
   selectedMeasure,
   selectedBox,
+  editorStatus,
+  openedAt,
 }) {
   const { width } = useWindowDimensions();
   const sideBySide = width >= SIDE_BY_SIDE_MIN_WIDTH;
@@ -38,6 +40,11 @@ export default function EditorScreenView({
         onSave={onSave}
         onEvent={onEditorEvent}
         dom={{ style: { flex: 1 } }}
+      />
+      <EditorLoadingOverlay
+        phase={editorStatus.phase}
+        message={editorStatus.message}
+        since={openedAt}
       />
     </View>
   );
@@ -76,7 +83,7 @@ export default function EditorScreenView({
         </View>
       ) : !score ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <EditorLoadingOverlay phase="opening" since={openedAt} />
         </View>
       ) : (
         <View style={sideBySide ? styles.bodyRow : styles.bodyColumn}>

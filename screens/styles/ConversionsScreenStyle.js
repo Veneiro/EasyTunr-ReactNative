@@ -92,6 +92,13 @@ export default StyleSheet.create({
     textAlign: "center",
     color: theme.colors.text,
   },
+  editorPreload: {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    opacity: 0,
+    overflow: "hidden",
+  },
   cardSubtitle: {
     fontSize: 13,
     color: theme.colors.muted,

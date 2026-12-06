@@ -23,6 +23,7 @@ import { CSS } from "@dnd-kit/utilities";
 import AnimatedEntrance from "../components/AnimatedEntrance";
 import AuthImage from "../components/AuthImage";
 import GradientBackground from "../components/GradientBackground";
+import ScoreView from "../components/ScoreView.dom";
 import styles from "../styles/ConversionsScreenStyle";
 
 /** Columnas de la cuadrícula según el ancho de pantalla. */
@@ -230,6 +231,12 @@ export default function ConversionsScreenView({
             />
           </AnimatedEntrance>
         )}
+
+        {/* Precarga del editor: un ScoreView invisible descarga su código y compila
+            Verovio mientras el usuario mira la biblioteca, así "Editar" abre antes. */}
+        <View style={styles.editorPreload} pointerEvents="none">
+          <ScoreView preload dom={{ style: { width: 1, height: 1 } }} />
+        </View>
 
         <Modal visible={Boolean(selectedImage)} transparent animationType="fade">
           <View style={styles.modalContainer}>

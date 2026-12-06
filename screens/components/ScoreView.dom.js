@@ -15,6 +15,10 @@
  *   `{ ok, message }`. Sin ella no se muestra el botón de guardar.
  * - confidence: confianza por compás del motor OMR (opcional, ver scoreConfidence.js):
  *   los compases dudosos se sombrean y se explican al tocarlos.
+ * - preload: solo carga Verovio, sin dibujar nada (para precargar el editor).
+ *
+ * Eventos de carga (por onEvent): "loading" (empieza a cargar Verovio), "ready"
+ * (partitura dibujada) y "error". El indicador de carga lo pinta la pantalla.
  * - dom: opciones del WebView en nativo (las gestiona Expo).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -192,7 +196,7 @@ function findTappedNote(container, event) {
   return best;
 }
 
-export default function ScoreView({ musicxml, onEvent, onSave, confidence }) {
+export default function ScoreView({ musicxml, onEvent, onSave, confidence, preload }) {
   const containerRef = useRef(null);
   const xmlDocRef = useRef(null);
   const toolkitRef = useRef(null);
@@ -253,10 +257,20 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence }) {
     return { ms: Math.round(performance.now() - started), mapped };
   }, []);
 
+  // Precarga: deja el WASM de Verovio compilado para cuando se abra una partitura.
+  useEffect(() => {
+    if (!preload) return;
+    const started = performance.now();
+    getToolkit()
+      .then(() => report({ type: "preloaded", loadMs: Math.round(performance.now() - started) }))
+      .catch(() => {});
+  }, [preload, report]);
+
   useEffect(() => {
     if (!musicxml) return;
     let cancelled = false;
     const started = performance.now();
+    report({ type: "loading" });
     getToolkit()
       .then((toolkit) => {
         if (cancelled) return;

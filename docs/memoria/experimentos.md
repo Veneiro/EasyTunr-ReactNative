@@ -72,7 +72,7 @@
 | Licencia | LGPL-3.0 | BSD-3 |
 
 - **Dentro de la app (web, SDK 58):** carga del WASM 176 ms, primer dibujo 216 ms, edición 62 ms.
-- **En un móvil real (Expo Go, 6 dic):** carga del WASM 77 ms, primer dibujo 64 ms, edición 71 ms. Tiempo total desde que se abre la pantalla hasta ver la partitura: **~20 s la primera vez** y **~1 s después**. La diferencia es la descarga del bundle del componente DOM desde Metro por la Wi‑Fi (~15 MB en modo desarrollo, sin minificar, con el WASM en base64), que luego queda en caché. *Pendiente: medirlo en una build de producción, donde el bundle va dentro de la app.* Se ve y se edita correctamente una vez corregido el bucle de recarga descrito en D3. *Pendiente: anotar el modelo del móvil.*
+- **En un móvil real (Expo Go, 6 dic):** carga del WASM 77 ms, primer dibujo 64 ms, edición 71 ms. Tiempo total desde que se abre la pantalla hasta ver la partitura: **~20 s la primera vez** y **~1 s después**. La diferencia es la descarga del bundle del componente DOM desde Metro por la Wi‑Fi (~15 MB en modo desarrollo, sin minificar, con el WASM en base64), que luego queda en caché. *Pendiente: medirlo en una build de producción, donde el bundle va dentro de la app.* Para hacer la espera llevadera, el editor muestra un indicador con la fase y los segundos, y la biblioteca lo precarga en segundo plano. La app escribe `[editor] abierto en … ms` en el log para poder medirlo. Se ve y se edita correctamente una vez corregido el bucle de recarga descrito en D3. *Pendiente: anotar el modelo del móvil.*
 
 **Conclusiones:**
 - Verovio arranca el doble de rápido en móvil y se lee mejor en pantalla estrecha.
