@@ -72,11 +72,11 @@
 | Licencia | LGPL-3.0 | BSD-3 |
 
 - **Dentro de la app (web, SDK 58):** carga del WASM 176 ms, primer dibujo 216 ms, edición 62 ms.
-- **En un móvil real (Expo Go):** se ve y se edita correctamente una vez corregido el bucle de recarga descrito en D3. Tiempos en el dispositivo: *pendiente de anotar*.
+- **En un móvil real (Expo Go, 6 dic):** carga del WASM 77 ms, primer dibujo 64 ms, edición 71 ms. Tiempo total desde que se abre la pantalla hasta ver la partitura: **~20 s la primera vez** y **~1 s después**. La diferencia es la descarga del bundle del componente DOM desde Metro por la Wi‑Fi (~15 MB en modo desarrollo, sin minificar, con el WASM en base64), que luego queda en caché. *Pendiente: medirlo en una build de producción, donde el bundle va dentro de la app.* Se ve y se edita correctamente una vez corregido el bucle de recarga descrito en D3. *Pendiente: anotar el modelo del móvil.*
 
 **Conclusiones:**
 - Verovio arranca el doble de rápido en móvil y se lee mejor en pantalla estrecha.
-- En las dos librerías, redibujar toda la partitura en cada edición es demasiado lento en móvil, así que hay que redibujar solo la página visible.
+- En el móvil real, Verovio dibuja y redibuja una página en menos de 100 ms, muy por debajo del objetivo (RNF-02). La simulación con la CPU ralentizada 4× (~0,7 s por edición) era muy pesimista. Redibujar solo la página visible pasa a ser una optimización para partituras largas o móviles lentos, no un requisito.
 - Que ninguna conserve los ids obliga a tener un modelo propio de identificación de notas en el editor.
 
 **Para repetirlo:** el componente es `screens/components/ScoreView.dom.js`; la página comparativa se puede rehacer con los dos paquetes de npm y el MusicXML de E1.

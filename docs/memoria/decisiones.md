@@ -39,7 +39,7 @@
 - **Consecuencias:**
   - Ninguna de las dos conserva los ids de las notas del MusicXML. Se asignan ids propios y se emparejan las notas dibujadas con las del XML por compás, voz y orden.
   - **Fuente de verdad:** el DOM del MusicXML. Cada edición lo modifica y Verovio vuelve a dibujar.
-  - Redibujar la partitura entera cuesta ~0,7 s en un móvil lento: hay que redibujar solo la página visible (RNF-02).
+  - En un móvil real, la primera apertura en desarrollo tarda ~20 s (descarga del bundle desde Metro) y ~1 s las siguientes. Hay que medirlo en producción, mostrar un indicador de carga y valorar precargar el WebView. Una vez cargado, una página se dibuja en 64 ms y se redibuja tras una edición en 71 ms. Con la CPU ralentizada 4× subía a ~0,7 s, así que redibujar solo la página visible queda como optimización para partituras largas.
   - El bundle crece ~2,4 MB. No importa en la app (va empaquetado) y en web se descarga una vez.
   - **Lección de la integración en nativo:** las funciones que se pasan como props al componente DOM llegan como funciones nuevas en cada render. Si se usan como dependencia de un efecto, el componente se recarga en bucle y pierde las ediciones. Solución: guardarlas en una ref.
 

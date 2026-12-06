@@ -121,8 +121,8 @@
 - [ ] Memoria: empezar estado del arte (OMR, formatos MusicXML/MEI, editores, Aria).
 
 ### Semanas C–E · 19 dic – 8 ene (Navidad, ritmo algo menor) — Editor mínimo
-- [ ] Componente editor (web) con la librería elegida, integrado en web y en la app.
-- [ ] Modelo interno editable sobre el DOM del MusicXML (ids propios por nota; Verovio no conserva los del MusicXML, se emparejan por compás/voz/orden). Redibujar solo la página visible (redibujar todo cuesta ~0,7 s en un móvil lento).
+- [ ] Componente editor (web) con la librería elegida, integrado en web y en la app, con indicador de carga y precarga del WebView (la primera apertura en desarrollo tarda ~20 s; medir en producción).
+- [ ] Modelo interno editable sobre el DOM del MusicXML (ids propios por nota; Verovio no conserva los del MusicXML, se emparejan por compás/voz/orden). Optimización si hace falta: redibujar solo la página visible (en un móvil real una página tarda ~70 ms; solo pesa con partituras largas o móviles lentos).
 - [ ] Selección de nota/silencio con ratón, teclado (flechas, ↑↓ altura, 1–7 duración, Supr) y toque.
 - [ ] Insertar/borrar notas y silencios; alteraciones; armadura y compás.
 - [ ] Deshacer/rehacer (patrón Command).
