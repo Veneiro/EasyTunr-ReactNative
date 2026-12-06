@@ -276,3 +276,6 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
   - Editor: la imagen original muestra la página del compás seleccionado, con botones de página.
   - Primeras pruebas del backend con pytest (27: tareas con mongomock, unión de páginas, conversión de PDF con un motor falso). De extremo a extremo en Docker con copisteria: PDF de 2 páginas en 32 s, 2 fotos en 21 s, y el reinicio deja la tarea como fallida con su mensaje.
   - **Siguiente:** probar el escaneo de varias páginas en el móvil; exportar (MusicXML/MIDI/PDF) o CI con las pruebas (semana G).
+- **2026-12-06** · Selección múltiple en la galería (móvil) y en la web: varias imágenes se suben como páginas de una sola partitura, en el orden en que se tocan (en la web, ordenadas por nombre). No se mezcla un PDF con imágenes y hay un máximo de 20 (`lib/pageSelection.js`, con pruebas; Jest: 135). Con selección múltiple el selector del sistema no deja recortar; para eso está el escáner.
+  - Varias fotos seguidas con la cámara: tras la primera, «Añadir foto» y «Añadir de la galería» suman páginas; se ven como miniaturas numeradas y cada una se puede quitar (✕). Así se pueden subir varias páginas también en Expo Go y en el navegador del móvil, donde no hay escáner. Jest: 139.
+  - **Siguiente:** probar en el móvil el escaneo, la cámara y la galería con varias páginas.

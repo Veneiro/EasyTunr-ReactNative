@@ -18,8 +18,7 @@ Cliente                      api/conversions.py                services/*_conver
 `POST /upload/photo` (multipart: `photo` y `name` opcional) → `services/image_conversion.py`:
 
 1. Formatos admitidos: JPG, PNG, WEBP, BMP, TIFF y PDF. Se puede mandar una imagen, un PDF (de una o varias
-   páginas) o varias imágenes (`photo` repetido, las páginas en orden: así sube la app un escaneo de varias
-   páginas). Como máximo 20 páginas.
+   páginas) o varias imágenes (`photo` repetido, las páginas en orden: así sube la app un escaneo de varias páginas, varias fotos seguidas con la cámara o varias imágenes de la galería o de la web). Como máximo 20 páginas.
 2. Las imágenes se **normalizan a PNG**: se aplica la rotación EXIF de las fotos de móvil y se limita el lado
    mayor a 3500 px (~300 DPI de un A4, la resolución con la que se entrenaron los modelos). Los PDF se renderizan
    a PNG página a página (300 ppp, con el mismo límite).

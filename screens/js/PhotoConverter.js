@@ -7,6 +7,13 @@ import { startConversion, waitForConversion } from "../../lib/conversions";
 import { isDocumentScannerAvailable, scanDocument as openScanner } from "../../lib/documentScanner";
 import { SessionExpiredError } from "../../lib/http";
 import { notify } from "../../lib/notify";
+import {
+  addPages,
+  buildSelection,
+  MAX_PAGES,
+  removePage as withoutPage,
+  sortByName,
+} from "../../lib/pageSelection";
 import { appendFile } from "../../lib/uploadFile";
 import PhotoConverterView from "../views/PhotoConverterView";
 
@@ -18,7 +25,8 @@ import PhotoConverterView from "../views/PhotoConverterView";
  * (solo en development builds), expo-image-picker y expo-document-picker.
  */
 export default function PhotoConverter({ navigation }) {
-  // Archivo seleccionado: { uri, name, isPdf, file? } (file solo en web).
+  // Archivo seleccionado: { uri, name, isPdf, file?, pages? } (file solo en web; pages si son
+  // varias imágenes, que se suben como páginas de una sola partitura).
   const [selected, setSelected] = useState(null);
   const [name, setName] = useState("");
   const [uploadPhase, setUploadPhase] = useState("");
@@ -27,6 +35,8 @@ export default function PhotoConverter({ navigation }) {
   const [now, setNow] = useState(() => Date.now());
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
+  // Web: si lo que se elija en los <input type="file"> se añade como páginas nuevas.
+  const appendRef = useRef(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -99,13 +109,34 @@ export default function PhotoConverter({ navigation }) {
     }
   };
 
-  const selectNativeAsset = (asset) => {
-    const filename = asset.fileName || asset.uri.split("/").pop() || `partitura-${Date.now()}.jpg`;
-    setSelected({ uri: asset.uri, name: filename, isPdf: false });
+  /**
+   * Selecciona uno o varios archivos (varias imágenes = páginas de una partitura).
+   * Con `append`, se añaden detrás de las páginas ya elegidas (otra foto, más de la galería).
+   */
+  const selectFiles = (files, append = false) => {
+    const { selected: selection, error } = append
+      ? addPages(selected, files)
+      : buildSelection(files);
+    if (error) {
+      notify("Selección no válida", error);
+    } else if (selection) {
+      setSelected(selection);
+    }
   };
 
-  const pickImage = async () => {
+  const removePage = (index) => setSelected(withoutPage(selected, index).selected);
+
+  const nativeAssetFile = (asset, index) => ({
+    uri: asset.uri,
+    name:
+      asset.fileName || asset.uri.split("/").pop() || `partitura-${Date.now()}-${index + 1}.jpg`,
+    isPdf: false,
+  });
+
+  // `append === true` y no solo «verdadero»: como onPress, recibiría el evento.
+  const pickImage = async (append = false) => {
     if (Platform.OS === "web") {
+      appendRef.current = append === true;
       fileInputRef.current?.click();
       return;
     }
@@ -121,17 +152,21 @@ export default function PhotoConverter({ navigation }) {
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      // Recorte libre: las partituras suelen ser verticales.
-      allowsEditing: true,
+      // Varias imágenes = varias páginas, en el orden en que se tocan. El selector no
+      // permite recortar con selección múltiple; para recortar está el escáner.
+      allowsMultipleSelection: true,
+      orderedSelection: true,
+      selectionLimit: MAX_PAGES,
       quality: 1,
     });
     if (!result.canceled && result.assets?.length) {
-      selectNativeAsset(result.assets[0]);
+      selectFiles(result.assets.map(nativeAssetFile), append === true);
     }
   };
 
-  const takePhoto = async () => {
+  const takePhoto = async (append = false) => {
     if (Platform.OS === "web") {
+      appendRef.current = append === true;
       cameraInputRef.current?.click();
       return;
     }
@@ -142,7 +177,7 @@ export default function PhotoConverter({ navigation }) {
     }
     const result = await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 1 });
     if (!result.canceled && result.assets?.length) {
-      selectNativeAsset(result.assets[0]);
+      selectFiles([nativeAssetFile(result.assets[0], 0)], append === true);
     }
   };
 
@@ -150,8 +185,8 @@ export default function PhotoConverter({ navigation }) {
     try {
       const pages = await openScanner();
       if (pages) {
-        // La primera página hace de vista previa; se suben todas.
-        setSelected({ ...pages[0], isPdf: false, pages: pages.length > 1 ? pages : null });
+        // Las páginas en el orden en que se escanearon; la primera hace de vista previa.
+        selectFiles(pages.map((page) => ({ ...page, isPdf: false })));
       }
     } catch (error) {
       notify("No se pudo escanear", error.message);
@@ -165,18 +200,21 @@ export default function PhotoConverter({ navigation }) {
     });
     if (!result.canceled && result.assets?.length) {
       const asset = result.assets[0];
-      setSelected({ uri: asset.uri, name: asset.name || "partitura.pdf", isPdf: true });
+      selectFiles([{ uri: asset.uri, name: asset.name || "partitura.pdf", isPdf: true }]);
     }
   };
 
-  // Web: cambio en cualquiera de los <input type="file"> ocultos.
+  // Web: cambio en cualquiera de los <input type="file"> ocultos. Con varias imágenes, el
+  // navegador no dice en qué orden se eligieron: se ordenan por nombre (foto1, foto2…).
   const onFileChange = (event) => {
-    const file = event.target.files[0];
-    if (!file) {
-      return;
-    }
-    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    setSelected({ uri: isPdf ? null : URL.createObjectURL(file), name: file.name, isPdf, file });
+    const files = sortByName(
+      Array.from(event.target.files || []).map((file) => {
+        const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+        return { uri: isPdf ? null : URL.createObjectURL(file), name: file.name, isPdf, file };
+      })
+    );
+    selectFiles(files, appendRef.current);
+    appendRef.current = false;
     // Permite volver a elegir el mismo archivo.
     event.target.value = "";
   };
@@ -189,9 +227,12 @@ export default function PhotoConverter({ navigation }) {
       uploading={uploading}
       uploadPhase={uploadPhase}
       elapsedSeconds={elapsedSeconds}
-      pickImage={pickImage}
+      pickImage={() => pickImage(false)}
       pickPdf={pickPdf}
-      takePhoto={takePhoto}
+      takePhoto={() => takePhoto(false)}
+      addPhoto={() => takePhoto(true)}
+      addFromGallery={() => pickImage(true)}
+      removePage={removePage}
       canScan={isDocumentScannerAvailable}
       scanDocument={scanDocument}
       uploadImage={uploadImage}

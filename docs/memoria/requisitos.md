@@ -24,7 +24,7 @@
 | ID | Requisito | Estado |
 |----|-----------|--------|
 | RF-10 | Capturar una partitura con el escáner de documentos del sistema (recorte, perspectiva, varias páginas). | 🟡 (varias páginas, en development build; el escaneo de varias páginas falta probarlo en el móvil) |
-| RF-11 | Subir una foto desde la cámara o la galería. | ✅ |
+| RF-11 | Subir una foto desde la cámara o la galería, o varias como páginas de una partitura (varias fotos seguidas con la cámara, o varias imágenes de la galería o del ordenador). | ✅ |
 | RF-12 | Subir un PDF (también multipágina). | ✅ (página a página con progreso y resultado unido; probado de extremo a extremo con copisteria) |
 | RF-13 | Poner nombre a la partitura al subirla. | ✅ |
 | RF-14 | Convertir la imagen a MusicXML de forma asíncrona y ver el progreso (estado y tiempo transcurrido). | ✅ |
@@ -70,7 +70,7 @@ Conversión de audio a MusicXML (el código existente se mantiene pero no se amp
 | RNF-05 | Usabilidad | Corregir una partitura en el editor debe ser más rápido que escribirla desde cero; SUS ≥ 70 en el estudio con usuarios. | Estudio con usuarios (semana H). |
 | RNF-06 | Seguridad | Contraseñas con bcrypt; API con JWT; cada usuario solo accede a sus partituras y tareas; errores de la API sin detalles internos. | Pruebas de la API. |
 | RNF-07 | Mantenibilidad | Arquitectura por capas (API → servicios → motores OMR); lint y formato automáticos (ESLint, Prettier, Ruff); convenciones documentadas. | CI (semana G). |
-| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. 🟡 Modelo del editor, modo escritura, atajos y deshacer/rehacer con Jest (129 pruebas); backend con pytest (27: tareas, unión de páginas, conversión de PDF con un motor falso); falta la CI. |
+| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. 🟡 Modelo del editor, modo escritura, atajos y deshacer/rehacer con Jest (139 pruebas); backend con pytest (27: tareas, unión de páginas, conversión de PDF con un motor falso); falta la CI. |
 | RNF-09 | Despliegue | Backend reproducible con Docker Compose; GPU opcional. | `docker compose up` en una máquina limpia. |
 | RNF-10 | Extensibilidad | Añadir un motor OMR nuevo sin tocar la API (patrón Strategy). | ✅ copisteria añadido así (`server/omr/`). |
 | RNF-11 | Licencias | Dependencias compatibles con la publicación del código (Verovio LGPL-3.0, copisteria Apache-2.0). | Revisión de licencias. |

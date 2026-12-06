@@ -7,6 +7,7 @@ import {
   Image,
   ActivityIndicator,
   Platform,
+  ScrollView,
 } from "react-native";
 import styles from "../styles/PhotoConverterStyle";
 import GradientBackground from "../components/GradientBackground";
@@ -23,6 +24,9 @@ export default function PhotoConverterView({
   pickImage,
   pickPdf,
   takePhoto,
+  addPhoto,
+  addFromGallery,
+  removePage,
   canScan,
   scanDocument,
   uploadImage,
@@ -64,7 +68,7 @@ export default function PhotoConverterView({
                     </TouchableOpacity>
                   )}
                   <TouchableOpacity style={styles.button} onPress={pickImage}>
-                    <Text style={styles.buttonText}>🖼️ Seleccionar Imagen</Text>
+                    <Text style={styles.buttonText}>🖼️ Seleccionar Imágenes</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.button} onPress={takePhoto}>
                     <Text style={styles.buttonText}>📷 Tomar Foto</Text>
@@ -79,6 +83,7 @@ export default function PhotoConverterView({
                   <input
                     type="file"
                     accept="image/*,application/pdf"
+                    multiple
                     ref={fileInputRef}
                     style={{ display: "none" }}
                     onChange={onFileChange}
@@ -101,14 +106,53 @@ export default function PhotoConverterView({
                     todo el ancho de los pentagramas visible.
                   </Text>
                 )}
-                {selected && !selected.isPdf && (
+                {selected && !selected.isPdf && !selected.pages && (
                   <Image source={{ uri: selected.uri }} style={styles.image} />
                 )}
                 {selected?.pages && (
-                  <Text style={styles.uploadHintText}>
-                    {selected.pages.length} páginas escaneadas: se convertirán como una sola
-                    partitura.
-                  </Text>
+                  // Varias páginas: miniaturas en orden, cada una se puede quitar.
+                  <ScrollView
+                    horizontal
+                    style={styles.pageStrip}
+                    contentContainerStyle={styles.pageStripContent}
+                  >
+                    {selected.pages.map((page, index) => (
+                      <View key={`${page.uri}-${index}`} style={styles.pageThumb}>
+                        <Image source={{ uri: page.uri }} style={styles.pageThumbImage} />
+                        <Text style={styles.pageThumbNumber}>{index + 1}</Text>
+                        <TouchableOpacity
+                          style={styles.pageThumbRemove}
+                          onPress={() => removePage(index)}
+                          accessibilityLabel={`Quitar la página ${index + 1}`}
+                        >
+                          <Text style={styles.pageThumbRemoveText}>✕</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </ScrollView>
+                )}
+                {selected && !selected.isPdf && (
+                  <>
+                    <Text style={styles.uploadHintText}>
+                      {selected.pages
+                        ? `${selected.pages.length} páginas: se convertirán como una sola partitura, en este orden.`
+                        : "¿La partitura tiene más páginas? Añádelas y se convertirán juntas."}
+                    </Text>
+                    <View style={styles.buttonRow}>
+                      <TouchableOpacity
+                        style={[styles.button, styles.secondaryButton]}
+                        onPress={addPhoto}
+                      >
+                        <Text style={styles.secondaryButtonText}>📷 Añadir foto</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.button, styles.secondaryButton]}
+                        onPress={addFromGallery}
+                      >
+                        <Text style={styles.secondaryButtonText}>🖼️ Añadir de la galería</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </>
                 )}
                 {selected?.isPdf && (
                   <View style={styles.pdfPlaceholder}>
