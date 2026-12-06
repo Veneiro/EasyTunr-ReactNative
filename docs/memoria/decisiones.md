@@ -45,10 +45,13 @@
 
 <a id="d4"></a>
 ## D4 · Cola de tareas
-- **Estado:** pendiente.
-- **Contexto:** las conversiones se ejecutan en hilos y su estado vive en memoria (`TaskRegistry`). Si el servidor se reinicia se pierde, y obliga a un único proceso de Gunicorn.
+- **Fecha:** 6 dic 2026 · **Estado:** decidida e implementada.
+- **Contexto:** las conversiones se ejecutan en hilos y su estado vivía en memoria (`TaskRegistry`). Si el servidor se reiniciaba, el cliente recibía un 404 y no sabía qué había pasado.
 - **Alternativas:** persistir el estado en Mongo y seguir con hilos, o RQ + Redis (o Celery).
-- **Inclinación:** estado en Mongo con un `ThreadPoolExecutor`. Resuelve el problema sin añadir otro servicio; RQ queda como mejora si hace falta escalar.
+- **Decisión:** estado en una colección `tasks` de Mongo, con la misma interfaz que antes (`create`, `update`, `get` con comprobación de dueño), progreso por página y caducidad con un índice TTL (7 días). Las conversiones siguen en hilos. Al arrancar, las tareas que estaban a medias se marcan como fallidas con el mensaje «El servidor se reinició durante la conversión. Vuelve a subir el archivo.».
+- **Por qué no RQ/Celery:** añade un servicio (Redis) y un proceso trabajador para un problema que aquí no existe: el motor OMR ya convierte una página cada vez (ocupa la memoria o la GPU), así que repartir el trabajo entre varios procesos no lo acelera. Tampoco se añadió un `ThreadPoolExecutor`: el semáforo del motor ya hace de cola.
+- **Por qué no reanudar las tareas interrumpidas:** el archivo subido sigue en disco y se podría volver a encolar, pero una página que tumba el proceso se repetiría en cada arranque. Se prefirió un fallo claro; reanudar queda como mejora.
+- **Consecuencias:** sigue haciendo falta un único proceso de Gunicorn, porque marcar las tareas interrumpidas al arrancar supone que no hay otro proceso convirtiendo. El registro recibe la colección como función, así que se prueba con mongomock sin base de datos real ([server/tests/](../../server/tests/test_tasks.py)).
 
 <a id="d5"></a>
 ## D5 · Métrica de precisión
@@ -174,3 +177,17 @@
   - **Barras de unión automáticas**, como en MuseScore: las corcheas y figuras menores se unen por partes del compás (de tres en tres en los compuestos), y los silencios cortan el grupo. Solo se rehacen los grupos con alguna nota sin barra, para no tocar lo que el OMR leyó bien.
   - **Corregir una figura gasta el relleno del OMR:** al alargar una nota se acorta el relleno invisible que tenga detrás en su voz. El hueco era la duración que faltaba por la figura mal leída, así que el compás vuelve a cuadrar en vez de pasarse.
   - **Un compás corregido deja de mostrar las dudas del motor** (barra y símbolos dudosos), porque se referían a lo que leyó el OMR. Un compás cuenta como corregido si su contenido ya no es el de la salida original del OMR, que `GET /sheets/<key>/score` devuelve junto a la versión guardada. Así no reaparecen al guardar y volver a abrir. Se compara una firma del contenido con las duraciones en negras, para que no cambie solo porque se multipliquen las divisiones; si se deja un compás como lo leyó el OMR, las dudas vuelven. La comprobación de duración se hace siempre sobre la versión actual.
+
+## D13 · Partituras de varias páginas: transcribir por página y unir
+- **Fecha:** 6 dic 2026 · **Estado:** decidida e implementada.
+- **Contexto:** una partitura real ocupa varias páginas (PDF, o varias fotos del escáner). copisteria solo transcribe una página cada vez; Clarity acepta un PDF entero, pero sin decir por dónde va.
+- **Alternativas:**
+  - Pasar el PDF entero al motor (solo Clarity): sin progreso, y copisteria se quedaría en la primera página.
+  - **Transcribir cada página por separado y unir los MusicXML en el servidor.**
+- **Decisión:** la segunda, para los dos motores y también para varias fotos subidas a la vez. `services/score_merge.py` une las páginas:
+  - las partes se emparejan por orden; si a una página le falta una parte, se rellena con compases de silencio de la duración de los de la primera parte, y si trae una nueva, se añade con silencios en los compases anteriores;
+  - los compases se renumeran seguidos (la anacrusa conserva el 0);
+  - la clave, la armadura y el compás que el motor escribe al principio de cada página se quitan si no cambian nada, para que no aparezcan como cambios; si cambian, se conservan;
+  - la confianza por compás (D9) se une igual, con el índice de la página de cada compás, y el editor muestra la página del compás seleccionado.
+- **Motivo:** el usuario ve el progreso («Página 2 de 5»), una página que el motor no puede leer (una portada, una página de texto) se salta en vez de tumbar la conversión, y no depende de qué motor esté configurado.
+- **Consecuencias:** emparejar partes por orden falla si el motor lee un número distinto de pentagramas en una página (p. ej. un sistema con un pentagrama oculto); los compases de silencio lo dejan a la vista para corregirlo. Las ligaduras entre páginas no se unen. Probado con pytest y de extremo a extremo con copisteria (dos páginas: 32 s).

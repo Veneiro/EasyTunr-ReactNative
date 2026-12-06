@@ -78,6 +78,16 @@ OPENAPI_SPEC = {
                     "audio": {"type": "string"},
                     "engine": {"type": "string", "description": "Motor OMR que la generó (copisteria, clarity-omr)"},
                     "reading": {"type": "string", "description": "Cajas y confianza por símbolo (solo copisteria)"},
+                    "pages": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Imágenes de las páginas convertidas de un PDF, en orden",
+                    },
+                    "skipped_pages": {
+                        "type": "array",
+                        "items": {"type": "integer"},
+                        "description": "Páginas del PDF (desde 1) que el motor no pudo leer y se saltaron",
+                    },
                     "versions": {
                         "type": "array",
                         "description": "Versiones corregidas por el usuario, de la más antigua a la más reciente",
@@ -106,12 +116,15 @@ OPENAPI_SPEC = {
                     "confidence": {
                         "type": "object",
                         "nullable": True,
-                        "description": "Confianza por compás (solo copisteria): barra y símbolos de cada compás",
+                        "description": (
+                            "Confianza por compás (solo copisteria): barra, caja y símbolos de cada compás, y en qué"
+                            " página está (page: índice en images; pages: tamaño de cada página)"
+                        ),
                     },
-                    "image": {
-                        "type": "string",
-                        "nullable": True,
-                        "description": "Ruta de la imagen de la página (en sus píxeles están las cajas de confidence)",
+                    "images": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Imágenes de las páginas, en orden (las cajas de confidence van en sus píxeles)",
                     },
                 },
             },
@@ -127,6 +140,11 @@ OPENAPI_SPEC = {
                     "status": {"type": "string", "enum": ["pending", "processing", "completed", "failed"]},
                     "message": {"type": "string"},
                     "result": {"type": "object", "properties": {"musicxml_url": {"type": "string"}}},
+                    "progress": {
+                        "type": "object",
+                        "description": "Páginas convertidas de un PDF de varias páginas",
+                        "properties": {"done": {"type": "integer"}, "total": {"type": "integer"}},
+                    },
                 },
             },
             "Health": {

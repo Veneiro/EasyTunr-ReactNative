@@ -23,6 +23,8 @@ export default function EditorScreenView({
   onEditorEvent,
   selectedMeasure,
   selectedBox,
+  pageIndex,
+  onChangePage,
   editorStatus,
   openedAt,
 }) {
@@ -30,7 +32,12 @@ export default function EditorScreenView({
   const sideBySide = width >= SIDE_BY_SIDE_MIN_WIDTH;
   // En móvil la imagen ocupa sitio: se puede ocultar.
   const [showImage, setShowImage] = useState(true);
-  const hasImage = Boolean(score?.image);
+  const images = score?.images || [];
+  const hasImage = images.length > 0;
+  const page = Math.min(pageIndex, Math.max(0, images.length - 1));
+  // Tamaño de la página en los píxeles de las cajas (`page` en las conversiones de una sola página).
+  const pageSize =
+    score?.confidence?.pages?.[page] || (page === 0 ? score?.confidence?.page : null);
 
   const editor = score && (
     <View style={styles.editor}>
@@ -52,10 +59,13 @@ export default function EditorScreenView({
   const image = hasImage && showImage && (
     <View style={sideBySide ? styles.imageSide : styles.imageBelow}>
       <PageImageView
-        path={score.image}
-        page={score.confidence?.page}
+        path={images[page]}
+        page={pageSize}
         box={selectedBox}
         label={selectedMeasure ? `compás ${selectedMeasure}` : null}
+        pageIndex={page}
+        pageCount={images.length}
+        onChangePage={onChangePage}
       />
     </View>
   );

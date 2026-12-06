@@ -5,6 +5,17 @@
 
 ---
 
+## Pendiente del autor (fuera del código)
+- [ ] **Fotos para la evaluación (E4/E5)**. Detalle en [eval/README.md](../eval/README.md).
+  1. Imprimir los 5 PDF de `eval/dataset/print/`: `beethoven-chelo`, `mozart-violin`, `bach-coral`, `joplin-piano`, `schumann-piano`. Si no están, se regeneran con `eval/build_pages.py`.
+  2. Fotografiar cada página en 4 condiciones: `plana`, `inclinada`, `poca_luz`, `curvada`. Hacerlo con el escáner de la app (`escaner`) y, si da tiempo, también con la cámara normal (`camara`). Son unas 20–40 fotos.
+  3. Dejarlas en `eval/dataset/images/` como `<pieza>-<fuente>-<condición>.jpg` (p. ej. `bach-coral-escaner-curvada.jpg`), o pasárselas a Claude diciendo cuál es cuál.
+  4. Con las fotos: `add_photos.py` → `predict.py` con cada motor (copisteria 2m, 28m y Clarity) → `evaluate.py`. Con los resultados se rellenan E4 y E5 en `docs/memoria/experimentos.md` y el capítulo de evaluación.
+- [ ] Consultar la normativa de TFG de la escuela: fechas de depósito y defensa, plantilla de la memoria y trámites con firma del tutor.
+- [ ] Probar en el móvil el editor nuevo (modo escritura de MuseScore, barras de unión, avisos de los compases corregidos).
+
+---
+
 ## 1. Idea y enfoque
 
 **EasyTunr**: sacas el móvil, haces una foto a una partitura y obtienes un **MusicXML** lo más preciso posible, que puedes **corregir** con un editor integrado para dejarlo perfecto. Una sola base de código (Expo) para:
@@ -59,7 +70,7 @@
 | D1 | Plataforma | Expo (React Native): app móvil para captura y revisión + web para corrección cómoda; editor compartido como componente web (DOM component en nativo). Se descartó migrar a React + Vite porque el móvil es el eje central (5 dic). | ✅ decidido |
 | D2 | Audio → MusicXML | Congelado, trabajo futuro | ✅ decidido |
 | D3 | Librería de dibujo del editor | **Verovio** (toolkit WASM). El MusicXML (DOM) es la fuente de verdad; Verovio solo dibuja. Frente a OSMD: arranca el doble de rápido en móvil, se lee mejor en pantalla estrecha y da la temporización MIDI (para reproducir y resaltar). Como contrapartida pesa más (2,4 MB comprimido frente a 0,39 MB) y es LGPL-3.0. | ✅ decidido (6 dic, probado en web y en un móvil real) |
-| D4 | Cola de tareas | Persistir estado en Mongo (+ hilo/ThreadPool) o RQ+Redis | ⏳ |
+| D4 | Cola de tareas | Estado en Mongo (colección `tasks`, TTL 7 días) y hilos; al arrancar, las interrumpidas pasan a fallidas con mensaje claro. RQ/Celery descartados (el motor ya convierte de una en una) | ✅ implementado (6 dic) |
 | D5 | Métrica de precisión | **OMR-NED** con musicdiff (comparable con copisteria) + **F1 de notas** propio alineando con LCS (robusto a barras de más); además compases mal y tiempo por página | ✅ implementado (6 dic) en `eval/` |
 | D6 | Metodología | Scrum con sprints de 1–2 semanas + GitHub Projects | ⏳ |
 | D7 | Captura en móvil | Escáner de documentos nativo con `react-native-document-scanner-plugin` (ML Kit / VisionKit) → requiere development build, no Expo Go | ✅ probado en Android (6 dic) |
@@ -68,6 +79,7 @@
 | D10 | Comandos de edición | Cada comando localiza su elemento por posición en el documento (no por referencia) y guarda el compás o la parte, según lo que toque la edición | ✅ implementado (6 dic) |
 | D11 | Duración de los compases | Avisar de los compases que no cuadran y de los que solo cuadran con el relleno invisible del OMR; «unir compás» quita la barra y el relleno | ✅ implementado (6 dic) |
 | D12 | Manejo del editor | Igual que MuseScore 4 (atajos, modo escritura con cursor, barra de herramientas) sobre el motor propio; se descarta integrar Aria/MuseScore (nativo, sin web, GPL v3) | ✅ implementado (6 dic) |
+| D13 | Varias páginas | Transcribir cada página por separado (progreso, saltar las ilegibles) y unir los MusicXML en el servidor (`score_merge.py`), para los dos motores | ✅ implementado (6 dic) |
 
 ---
 
@@ -116,8 +128,8 @@
 
 ### Semana B · 12–18 dic — Pipeline robusto + base de evaluación
 - [ ] Captura con el escáner de documentos en la pantalla de conversión (móvil).
-- [ ] Persistir estado de tareas en Mongo (D4); progreso por página.
-- [ ] PDF multipágina: progreso por página y unir el resultado.
+- [x] Persistir estado de tareas en Mongo (D4); progreso por página.
+- [x] PDF multipágina: progreso por página y unir el resultado (D13; también varias fotos del escáner).
 - [ ] Manejo de errores y mensajes claros al usuario.
 - [ ] **Conjunto de prueba**: 20–40 páginas (fotos reales en distintas condiciones + PDFs limpios) con su partitura de referencia (MuseScore/IMSLP). Guardar en `eval/dataset/` (o fuera del repo si pesa). *(5 páginas de dominio público generadas con referencia exacta; faltan las fotos de las páginas impresas)*
 - [ ] **Script de métricas** `eval/evaluate.py`: compara MusicXML predicho vs referencia → F1 de notas y **OMR-NED** (la métrica de copisteria, para que los números sean comparables). Obtener la **precisión de partida** de cada motor. *(scripts hechos y probados con el motor real; falta el conjunto de prueba para la precisión de partida)*
@@ -258,3 +270,9 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
   - **`eval/build_pages.py`** saca cinco páginas de obras de dominio público del corpus de music21 (chelo de Beethoven, violín de Mozart, coral de Bach, Joplin y Clara Schumann al piano). Las maqueta con MuseScore y toma como referencia el MusicXML que exporta el propio MuseScore, así que coincide con lo impreso. Cada página entra ya en PDF limpio.
   - **`eval/add_photos.py`** da de alta las fotos por su nombre (`<pieza>-<camara|escaner>-<condición>.jpg`).
   - **Siguiente:** el usuario imprime las cinco páginas y les hace fotos en las cuatro condiciones con la cámara y con el escáner; después, `predict.py` con cada motor y `evaluate.py` (E4).
+- **2026-12-06** · Semana B: estado de las conversiones en Mongo (D4) y partituras de varias páginas (D13).
+  - `TaskRegistry` guarda las tareas en la colección `tasks` (dueño, mensaje, progreso, TTL de 7 días). Al arrancar, las que estaban a medias pasan a `failed` con «El servidor se reinició durante la conversión…», en lugar del 404 de antes.
+  - PDF y escaneos de varias páginas: cada página se transcribe por separado («Página 2 de 5…», `progress`) y `services/score_merge.py` une los MusicXML (partes por orden, compases renumerados, sin repetir clave/armadura/compás, silencios en las partes que falten). Las páginas ilegibles se saltan y se avisa. `/upload/photo` acepta varias imágenes; el escáner de la app sube todas las páginas.
+  - Editor: la imagen original muestra la página del compás seleccionado, con botones de página.
+  - Primeras pruebas del backend con pytest (27: tareas con mongomock, unión de páginas, conversión de PDF con un motor falso). De extremo a extremo en Docker con copisteria: PDF de 2 páginas en 32 s, 2 fotos en 21 s, y el reinicio deja la tarea como fallida con su mensaje.
+  - **Siguiente:** probar el escaneo de varias páginas en el móvil; exportar (MusicXML/MIDI/PDF) o CI con las pruebas (semana G).

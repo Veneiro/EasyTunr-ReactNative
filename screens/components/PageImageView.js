@@ -47,12 +47,23 @@ export function computeViewport(page, panel, box) {
  * - page: `{ width, height }` de la imagen, en los píxeles de `box` (si se conoce).
  * - box: caja del compás seleccionado, o null.
  * - label: texto de la cabecera (p. ej. "Compás 21").
+ * - pageIndex, pageCount, onChangePage: página mostrada (desde 0) de una partitura de varias.
  */
-export default function PageImageView({ path, page, box, label }) {
+export default function PageImageView({
+  path,
+  page,
+  box,
+  label,
+  pageIndex = 0,
+  pageCount = 1,
+  onChangePage,
+}) {
   // Resultado de la última descarga, asociado a su ruta (como en AuthImage).
   const [loaded, setLoaded] = useState({ path: null, uri: null, failed: false });
   const { uri, failed } = loaded.path === path ? loaded : { uri: null, failed: false };
-  const [naturalSize, setNaturalSize] = useState(null);
+  // Tamaño leído de la imagen, asociado a su ruta (cambia al pasar de página).
+  const [natural, setNatural] = useState({ path: null, size: null });
+  const naturalSize = natural.path === path ? natural.size : null;
   const [panel, setPanel] = useState(null);
   const [wholePage, setWholePage] = useState(false);
 
@@ -69,8 +80,8 @@ export default function PageImageView({ path, page, box, label }) {
   // Sin tamaño de página del motor (p. ej. Clarity), se lee de la propia imagen.
   useEffect(() => {
     if (page || !uri) return;
-    Image.getSize(uri, (width, height) => setNaturalSize({ width, height }));
-  }, [page, uri]);
+    Image.getSize(uri, (width, height) => setNatural({ path, size: { width, height } }));
+  }, [page, uri, path]);
 
   const size = page || naturalSize;
   const activeBox = wholePage ? null : box;
@@ -80,8 +91,33 @@ export default function PageImageView({ path, page, box, label }) {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerText} numberOfLines={1}>
-          Original{label ? ` · ${label}` : ""}
+          Original{pageCount > 1 ? ` · pág. ${pageIndex + 1}/${pageCount}` : ""}
+          {label ? ` · ${label}` : ""}
         </Text>
+        {pageCount > 1 && (
+          <>
+            <Pressable
+              style={styles.toggle}
+              disabled={pageIndex === 0}
+              onPress={() => onChangePage?.(pageIndex - 1)}
+              accessibilityLabel="Página anterior"
+            >
+              <Text style={[styles.toggleText, pageIndex === 0 && styles.toggleDisabled]}>‹</Text>
+            </Pressable>
+            <Pressable
+              style={styles.toggle}
+              disabled={pageIndex >= pageCount - 1}
+              onPress={() => onChangePage?.(pageIndex + 1)}
+              accessibilityLabel="Página siguiente"
+            >
+              <Text
+                style={[styles.toggleText, pageIndex >= pageCount - 1 && styles.toggleDisabled]}
+              >
+                ›
+              </Text>
+            </Pressable>
+          </>
+        )}
         {box && (
           <Pressable style={styles.toggle} onPress={() => setWholePage((value) => !value)}>
             <Text style={styles.toggleText}>{wholePage ? "Ver compás" : "Página entera"}</Text>

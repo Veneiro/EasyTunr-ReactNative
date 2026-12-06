@@ -12,7 +12,7 @@ from flask_cors import CORS
 
 from api import register_api
 from config import CONVERSIONS_FOLDER, MIN_JWT_SECRET_LENGTH, env_bool, env_int, load_config
-from extensions import bcrypt, jwt, mongo
+from extensions import bcrypt, jwt, mongo, tasks
 
 
 def create_app():
@@ -40,6 +40,12 @@ def create_app():
     bcrypt.init_app(app)
     jwt.init_app(app)
     register_api(app)
+
+    # Las conversiones en curso murieron con el proceso anterior (ver services/tasks.py).
+    tasks.setup()
+    interrupted = tasks.fail_interrupted()
+    if interrupted:
+        app.logger.warning("%d conversiones quedaron interrumpidas por el reinicio.", interrupted)
     return app
 
 

@@ -36,9 +36,11 @@ EasyTunr-ReactNative/
 │   │   ├── docs.py             #   /health, /openapi.json, /docs (Swagger UI)
 │   │   └── openapi.py          #   Especificación OpenAPI
 │   ├── services/               # Lógica de negocio (sin Flask)
-│   │   ├── image_conversion.py #   Imagen/PDF → MusicXML (normalización + motor OMR)
+│   │   ├── image_conversion.py #   Imagen/PDF/varias fotos → MusicXML (normalización, páginas, motor OMR)
+│   │   ├── score_merge.py      #   Unión de las páginas en una partitura (MusicXML y confianza)
+│   │   ├── scores.py           #   Lectura del MusicXML y versiones corregidas
 │   │   ├── audio_conversion.py #   Audio → MusicXML (pYIN)
-│   │   ├── tasks.py            #   Estado de las conversiones en segundo plano
+│   │   ├── tasks.py            #   Estado de las conversiones en segundo plano (MongoDB)
 │   │   ├── users.py            #   Usuarios y partituras en MongoDB
 │   │   └── storage.py          #   Archivos en disco
 │   ├── omr/                    # Motores OMR intercambiables (patrón Strategy)
@@ -46,8 +48,10 @@ EasyTunr-ReactNative/
 │   │   ├── copisteria.py       #   Motor copisteria (por defecto)
 │   │   └── clarity.py          #   Motor Clarity-OMR
 │   ├── clarity/                # Código de Clarity-OMR (los pesos no se versionan)
+│   ├── tests/                  # Pruebas del backend (pytest + mongomock)
 │   ├── requirements.txt        # Dependencias Python (única fuente)
-│   ├── pyproject.toml          # Configuración de Ruff
+│   ├── requirements-dev.txt    # Pruebas y estilo (pytest, mongomock, ruff)
+│   ├── pyproject.toml          # Configuración de Ruff y pytest
 │   ├── Dockerfile
 │   └── .env.example            # Plantilla de server/.env
 │

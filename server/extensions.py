@@ -16,5 +16,5 @@ bcrypt = Bcrypt()
 jwt = JWTManager()
 
 # Estado de las conversiones en segundo plano y motor OMR (uno por proceso; se elige con OMR_ENGINE).
-tasks = TaskRegistry()
+tasks = TaskRegistry(lambda: mongo.db.tasks)
 omr_engine = create_engine()

@@ -104,6 +104,12 @@ export default function PhotoConverterView({
                 {selected && !selected.isPdf && (
                   <Image source={{ uri: selected.uri }} style={styles.image} />
                 )}
+                {selected?.pages && (
+                  <Text style={styles.uploadHintText}>
+                    {selected.pages.length} páginas escaneadas: se convertirán como una sola
+                    partitura.
+                  </Text>
+                )}
                 {selected?.isPdf && (
                   <View style={styles.pdfPlaceholder}>
                     <Text style={styles.pdfPlaceholderIcon}>📄</Text>
@@ -116,7 +122,11 @@ export default function PhotoConverterView({
                     onPress={uploadImage}
                   >
                     <Text style={styles.buttonText}>
-                      {selected.isPdf ? "Subir PDF" : "Subir Imagen"}
+                      {selected.isPdf
+                        ? "Subir PDF"
+                        : selected.pages
+                          ? `Subir ${selected.pages.length} páginas`
+                          : "Subir Imagen"}
                     </Text>
                   </TouchableOpacity>
                 )}

@@ -23,6 +23,7 @@ export default StyleSheet.create({
     color: theme.colors.muted,
   },
   toggle: {
+    marginLeft: 6,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: theme.radius.sm,
@@ -33,6 +34,9 @@ export default StyleSheet.create({
   toggleText: {
     fontSize: 12,
     color: theme.colors.primaryDark,
+  },
+  toggleDisabled: {
+    opacity: 0.35,
   },
   panel: {
     flex: 1,

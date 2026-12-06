@@ -17,22 +17,30 @@ Cliente                      api/conversions.py                services/*_conver
 
 `POST /upload/photo` (multipart: `photo` y `name` opcional) → `services/image_conversion.py`:
 
-1. Formatos admitidos: JPG, PNG, WEBP, BMP, TIFF y PDF.
+1. Formatos admitidos: JPG, PNG, WEBP, BMP, TIFF y PDF. Se puede mandar una imagen, un PDF (de una o varias
+   páginas) o varias imágenes (`photo` repetido, las páginas en orden: así sube la app un escaneo de varias
+   páginas). Como máximo 20 páginas.
 2. Las imágenes se **normalizan a PNG**: se aplica la rotación EXIF de las fotos de móvil y se limita el lado
-   mayor a 3500 px (~300 DPI de un A4, la resolución con la que se entrenaron los modelos). Los PDF se pasan tal
-   cual y cada motor los renderiza.
+   mayor a 3500 px (~300 DPI de un A4, la resolución con la que se entrenaron los modelos). Los PDF se renderizan
+   a PNG página a página (300 ppp, con el mismo límite).
 3. El motor configurado con `OMR_ENGINE` (`server/omr/`, patrón Strategy) transcribe la imagen como subproceso:
    - **copisteria** (por defecto): un YOLO pequeño detecta los símbolos y un modelo de evidencias los ordena en
      compases y voces. Se ejecuta con `server/omr/copisteria_runner.py`, que genera el MusicXML, un `reading.json`
      con la clase y la confianza de cada símbolo, y un `confidence.json` con la confianza por compás del MusicXML
-     (la que usa el editor para sombrear los compases dudosos). De los PDF, de momento solo transcribe la primera
-     página. ~10 s por página en CPU (detector 2m).
+     (la que usa el editor para sombrear los compases dudosos). ~10 s por página en CPU (detector 2m).
    - **Clarity-OMR**: YOLO detecta cada pentagrama (stage A) y un encoder DaViT + decoder lo transcribe (stage B).
-     Admite PDF de varias páginas; no da posiciones ni confianza por nota. ~3 min por página en CPU.
+     No da posiciones ni confianza por nota. ~3 min por página en CPU.
 4. El MusicXML se guarda en `uploads/conversions/<uuid>.musicxml|.mxl` (plano o comprimido, se detecta por la
    cabecera ZIP), junto con `<uuid>.omr.json` (metadatos: motor, origen, fecha) y, con copisteria,
-   `<uuid>.reading.json`, `<uuid>.confidence.json` (con la caja de cada compás) y, si era un PDF, la página
-   renderizada (`<uuid>.page.png`, para mostrarla junto al editor). La partitura guarda en Mongo qué motor la generó (`engine`).
+   `<uuid>.reading.json`, `<uuid>.confidence.json` (con la caja de cada compás). La partitura guarda en Mongo qué
+   motor la generó (`engine`).
+   - **Varias páginas** (PDF o varias fotos): el motor transcribe cada página por separado, la tarea informa de por
+     cuál va (`progress: {done, total}` y «Página 2 de 5…») y `services/score_merge.py` une los MusicXML: partes
+     por orden, compases renumerados, sin repetir clave/armadura/compás al principio de cada página, y compases de
+     silencio en las partes que falten. La confianza de copisteria se une igual, con la página de cada compás
+     (`page`) y el tamaño de cada una (`pages`). Las imágenes de las páginas se guardan como `<uuid>.p<n>.png`
+     para verlas junto al editor. Si el motor no puede leer una página (una portada), se salta y el mensaje final
+     lo dice (`skipped_pages`); si no puede con ninguna, la conversión falla.
    Las correcciones del editor se guardan como versiones nuevas (`<uuid>.v<n>.musicxml`) sin tocar la salida del
    OMR.
 5. **La imagen o PDF original se conserva** en `uploads/` para mostrarla en la biblioteca (y, más adelante, junto

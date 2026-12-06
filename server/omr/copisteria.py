@@ -49,8 +49,9 @@ class CopisteriaConfig:
 class CopisteriaEngine(OMREngine):
     """Transcribe una página con copisteria.
 
-    Los PDF se convierten antes a PNG (de momento solo la primera página: copisteria
-    genera un MusicXML por página y unir varias queda pendiente).
+    copisteria lee una página cada vez. La app le pasa siempre imágenes: los PDF y
+    los escaneos de varias páginas se separan y se unen en ``services/image_conversion``.
+    Si se le pasa un PDF directamente, transcribe solo la primera página.
     """
 
     name = "copisteria"

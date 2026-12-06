@@ -57,22 +57,26 @@ La referencia completa está en Swagger (`/docs`). Resumen:
 | POST | `/register` · `/login` | Registro e inicio de sesión (devuelve el JWT) |
 | GET | `/user` | Email del usuario autenticado |
 | POST | `/auth/refresh` | Renovar el token |
-| POST | `/upload/photo` · `/upload/audio` | Iniciar una conversión (202 + `task_id`) |
-| GET | `/conversion_status/<task_id>` | Estado de la conversión |
+| POST | `/upload/photo` · `/upload/audio` | Iniciar una conversión (202 + `task_id`). Los PDF pueden tener varias páginas (hasta 20) |
+| GET | `/conversion_status/<task_id>` | Estado de la conversión (con `progress` por páginas en un PDF) |
 | GET | `/sheets` | Partituras del usuario |
 | PATCH | `/sheets/reorder` | Reordenar partituras |
 | DELETE | `/sheets/<sheet_key>` | Eliminar una partitura y sus archivos |
-| GET | `/sheets/<sheet_key>/score` | MusicXML vigente (última versión corregida o salida del OMR) y, si hay versiones, la salida original del OMR |
+| GET | `/sheets/<sheet_key>/score` | MusicXML vigente (última versión corregida o salida del OMR), la salida original del OMR si hay versiones, y las imágenes de las páginas |
 | PUT | `/sheets/<sheet_key>/musicxml` | Guardar el MusicXML corregido como versión nueva (no pisa la del OMR) |
 | GET | `/uploads/sheets/<file>` · `/uploads/conversions/<file>` | Descargar original o MusicXML |
 
 Todas salvo `/health`, `/docs`, `/register` y `/login` requieren `Authorization: Bearer <token>`. Los errores
 se devuelven como `{"message": "..."}`.
 
-## Calidad de código
+El estado de las conversiones se guarda en MongoDB (colección `tasks`, caduca a los 7 días), así que sobrevive a
+un reinicio: las que estaban a medias pasan a `failed` con un mensaje que pide volver a subir el archivo.
+
+## Calidad de código y pruebas
 
 ```bash
-pip install ruff
+pip install -r requirements-dev.txt
 ruff check .       # linter (PEP 8, imports, bugs frecuentes)
 ruff format .      # formateador
+python -m pytest   # pruebas (tests/; MongoDB simulado con mongomock)
 ```

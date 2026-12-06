@@ -66,8 +66,7 @@ def delete_sheet(sheet_key):
     conversions = current_app.config["CONVERSIONS_FOLDER"]
     remove_quietly(
         *(os.path.join(uploads, target[field]) for field in ("filename", "audio") if target.get(field)),
-        *(os.path.join(conversions, target[field]) for field in CONVERSION_FILE_FIELDS if target.get(field)),
-        *(os.path.join(conversions, filename) for filename in version_files(target)),
+        *(os.path.join(conversions, filename) for filename in _conversion_files(target)),
     )
     return jsonify({"message": "Partitura eliminada.", "deleted": serialize_sheet(target)}), 200
 
@@ -104,7 +103,7 @@ def get_score(sheet_key):
             "musicxml": musicxml,
             "original_musicxml": original,
             "confidence": read_confidence(sheet, conversions),
-            "image": _page_image_path(sheet),
+            "images": _page_image_paths(sheet),
         }
     ), 200
 
@@ -135,21 +134,34 @@ def download_source_file(filename):
 @jwt_required()
 def download_conversion(filename):
     """Descarga un archivo generado de una partitura: MusicXML (original o corregido), metadatos o página del PDF."""
-    sheet = _find_user_sheet(
-        lambda sheet: filename in (*(sheet.get(field) for field in CONVERSION_FILE_FIELDS), *version_files(sheet))
-    )
+    sheet = _find_user_sheet(lambda sheet: filename in _conversion_files(sheet))
     extension = os.path.splitext(filename)[1].lower()
     return _send(current_app.config["CONVERSIONS_FOLDER"], filename, sheet, MUSICXML_MIMETYPES.get(extension))
 
 
-def _page_image_path(sheet):
-    """Ruta de la API de la imagen de la página (la foto normalizada o la página renderizada del PDF), o None."""
+def _conversion_files(sheet):
+    """Archivos de la partitura en conversions/: salida del OMR, páginas del PDF y versiones corregidas."""
+    return [
+        *(sheet[field] for field in CONVERSION_FILE_FIELDS if sheet.get(field)),
+        *(sheet.get("pages") or []),
+        *version_files(sheet),
+    ]
+
+
+def _page_image_paths(sheet):
+    """Rutas de la API de las imágenes de las páginas (en orden), o lista vacía.
+
+    Son las páginas renderizadas de un PDF (``pages``), la página de un PDF
+    convertido antes de admitir varias (``page``) o la foto normalizada.
+    """
+    if sheet.get("pages"):
+        return [f"/uploads/conversions/{page}" for page in sheet["pages"]]
     if sheet.get("page"):
-        return f"/uploads/conversions/{sheet['page']}"
+        return [f"/uploads/conversions/{sheet['page']}"]
     filename = sheet.get("filename") or ""
     if sheet.get("type") == "omr" and filename and not filename.lower().endswith(".pdf"):
-        return f"/uploads/sheets/{filename}"
-    return None
+        return [f"/uploads/sheets/{filename}"]
+    return []
 
 
 def _find_sheet_by_key(sheet_key):

@@ -38,7 +38,7 @@ y a la IP del ordenador que sirve Metro en un móvil físico. Para otra URL, cre
 npm run lint           # ESLint
 npm run format         # Prettier (format:check para solo comprobar)
 npm test               # Pruebas unitarias del editor (Jest)
-cd server && ruff check . && ruff format .
+cd server && ruff check . && ruff format . && python -m pytest   # pip install -r requirements-dev.txt
 cd eval && ruff check . && ruff format .   # y python -m pytest (ver eval/README.md)
 ```
 

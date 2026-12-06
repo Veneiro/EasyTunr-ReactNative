@@ -50,7 +50,10 @@ export default function PhotoConverter({ navigation }) {
 
   const buildFormData = async () => {
     const formData = new FormData();
-    await appendFile(formData, "photo", selected);
+    // Un escaneo de varias páginas se sube como varios `photo`, en orden.
+    for (const page of selected.pages || [selected]) {
+      await appendFile(formData, "photo", page);
+    }
     const displayName = name.trim() || selected.name;
     formData.append("name", displayName);
     return formData;
@@ -73,7 +76,13 @@ export default function PhotoConverter({ navigation }) {
         isCancelled: () => !mountedRef.current,
       });
       if (task && mountedRef.current) {
-        notify("¡Partitura transcrita!", "Ya puedes descargar el MusicXML desde Conversiones.");
+        // Si alguna página no se pudo leer (portada, página en blanco), el mensaje lo dice.
+        notify(
+          "¡Partitura transcrita!",
+          task.result?.skipped_pages?.length
+            ? task.message
+            : "Ya puedes descargar el MusicXML desde Conversiones."
+        );
         setSelected(null);
         setName("");
         navigation.navigate("Conversions");
@@ -139,9 +148,10 @@ export default function PhotoConverter({ navigation }) {
 
   const scanDocument = async () => {
     try {
-      const page = await openScanner();
-      if (page) {
-        setSelected({ ...page, isPdf: false });
+      const pages = await openScanner();
+      if (pages) {
+        // La primera página hace de vista previa; se suben todas.
+        setSelected({ ...pages[0], isPdf: false, pages: pages.length > 1 ? pages : null });
       }
     } catch (error) {
       notify("No se pudo escanear", error.message);

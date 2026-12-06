@@ -17,6 +17,8 @@ export default function EditorScreen({ route }) {
   const [score, setScore] = useState(null);
   const [error, setError] = useState(null);
   const [selectedMeasure, setSelectedMeasure] = useState(null);
+  // Página del original que se muestra (partituras de varias páginas).
+  const [pageIndex, setPageIndex] = useState(0);
   // Estado del editor (componente web): "opening" (cargando el WebView/bundle),
   // "loading" (cargando Verovio), "ready" o "error".
   const [editorStatus, setEditorStatus] = useState({ phase: "opening", message: null });
@@ -86,22 +88,33 @@ export default function EditorScreen({ route }) {
         case "error":
           setEditorStatus({ phase: "error", message: event.message });
           break;
-        case "measure":
+        case "measure": {
           setSelectedMeasure(String(event.number));
+          // Se pasa a la página del compás (partituras de varias páginas).
+          const page = score?.confidence?.measures?.find(
+            (measure) => String(measure.number) === String(event.number)
+          )?.page;
+          if (Number.isInteger(page)) {
+            setPageIndex(page);
+          }
           break;
+        }
         default:
       }
     },
-    [openedAt]
+    [openedAt, score]
   );
 
-  // Caja del compás seleccionado en la imagen original (si el motor la dio).
-  const selectedBox = useMemo(
+  // Confianza del compás seleccionado: su caja en la imagen original y su página (si el motor las dio).
+  const selectedInfo = useMemo(
     () =>
-      score?.confidence?.measures?.find((measure) => String(measure.number) === selectedMeasure)
-        ?.box || null,
+      score?.confidence?.measures?.find((measure) => String(measure.number) === selectedMeasure) ||
+      null,
     [score, selectedMeasure]
   );
+
+  const selectedBox =
+    selectedInfo?.box && (selectedInfo.page ?? 0) === pageIndex ? selectedInfo.box : null;
 
   return (
     <EditorScreenView
@@ -112,6 +125,8 @@ export default function EditorScreen({ route }) {
       onEditorEvent={handleEditorEvent}
       selectedMeasure={selectedMeasure}
       selectedBox={selectedBox}
+      pageIndex={pageIndex}
+      onChangePage={setPageIndex}
       editorStatus={editorStatus}
       openedAt={openedAt}
     />

@@ -55,24 +55,28 @@ sequenceDiagram
   actor U as Usuario
   participant App as App (móvil/web)
   participant API as API Flask
-  participant T as TaskRegistry
+  participant T as Tareas (Mongo)
   participant W as Hilo de conversión
   participant OMR as Motor OMR
   participant DB as MongoDB
 
   U->>App: Captura y confirma
-  App->>API: POST /upload/photo (imagen o PDF)
+  App->>API: POST /upload/photo (imagen, varias fotos o PDF)
   API->>T: crear tarea (dueño = usuario)
   API->>W: lanzar hilo
   API-->>App: 202 {task_id}
-  W->>W: normalizar imagen (EXIF, ≤3500 px, PNG)
-  W->>OMR: transcribir (subproceso)
+  W->>W: normalizar imágenes o renderizar el PDF (≤3500 px, PNG por página)
+  loop cada página
+    W->>T: processing + "Página i de n"
+    W->>OMR: transcribir (subproceso)
+    OMR-->>W: MusicXML de la página
+  end
+  W->>W: unir páginas (score_merge)
   loop cada pocos segundos
     App->>API: GET /conversion_status/{task_id}
     API->>T: estado (solo si es del usuario)
-    API-->>App: pending / processing
+    API-->>App: pending / processing (+ progreso)
   end
-  OMR-->>W: MusicXML
   W->>DB: añadir partitura a la biblioteca
   W->>T: completed + URL del MusicXML
   App->>API: GET /conversion_status/{task_id}
@@ -80,7 +84,9 @@ sequenceDiagram
   App-->>U: Aviso y abrir en el editor
 ```
 
-**Limitación actual (D4):** el registro de tareas está en memoria. Si el servidor se reinicia se pierden las tareas en curso, y obliga a usar un solo proceso de Gunicorn (1 worker, 4 hilos). Pendiente: persistir el estado en Mongo.
+**Estado de las tareas (D4):** se guarda en la colección `tasks` de MongoDB, con dueño, mensaje, progreso por página y caducidad (índice TTL, 7 días). Sobrevive a un reinicio: al arrancar, las tareas que estaban a medias pasan a `failed` con un mensaje que pide volver a subir el archivo, en lugar de desaparecer. Las conversiones siguen en hilos de un único proceso de Gunicorn (1 worker, 4 hilos), que es lo que conviene: el motor OMR ocupa la memoria (o la GPU) y convierte una página cada vez.
+
+**Varias páginas:** un PDF o un escaneo de varias páginas se transcribe página a página (así hay progreso) y `services/score_merge.py` une el resultado: empareja las partes por orden, renumera los compases, quita los cambios de clave, armadura y compás que el motor repite al principio de cada página, y rellena con silencios las partes que falten en alguna. Las páginas que el motor no puede leer (una portada) se saltan y se avisa de ellas.
 
 ## 3. Despliegue
 
@@ -132,7 +138,8 @@ classDiagram
     string engine  // motor que la generó (copisteria | clarity-omr)
     string reading  // copisteria: confianza por símbolo (.reading.json)
     string confidence  // copisteria: confianza y caja de cada compás (.confidence.json, D9)
-    string page  // PDF: página renderizada que leyó el motor (.page.png)
+    string[] pages  // varias páginas o PDF: imagen de cada página leída (<base>.p<n>.png)
+    int[] skipped_pages  // páginas que el motor no pudo leer (desde 1)
     Version[] versions  // correcciones del usuario, de la más antigua a la más reciente
     datetime created_at
   }
@@ -140,13 +147,26 @@ classDiagram
     string musicxml  // <base>.v<n>.musicxml en conversions/
     datetime saved_at
   }
+  class Task {
+    string _id  // uuid
+    string owner  // id del usuario
+    string status  // pending | processing | completed | failed
+    string message
+    object progress  // {done, total}: páginas convertidas
+    object result  // {musicxml_url, skipped_pages}
+    datetime created_at
+    datetime updated_at
+    datetime expires_at  // índice TTL
+  }
   User "1" *-- "0..*" Sheet
   Sheet "1" *-- "0..*" Version
+  User "1" -- "0..*" Task
 ```
 
 - **Identificador de partitura (`sheet_key`):** se deriva de sus archivos; lo usan el borrado y el reordenado.
 - **Versiones:** guardar desde el editor añade una versión (archivo nuevo) y el editor abre siempre la última; la salida del OMR se conserva para las métricas y para medir cuánto corrige el usuario (diferencia entre la salida del OMR y la última versión).
-- **Pendiente:** estado de las tareas en Mongo (D4). Si las versiones crecen, conviene sacar las partituras a su propia colección.
+- **Tareas (`tasks`):** colección aparte, porque su vida es corta (caducan a los 7 días) y se consultan por id cada 3 s.
+- **Pendiente:** si las versiones crecen, conviene sacar las partituras a su propia colección.
 
 ## 5. API REST
 
