@@ -28,13 +28,20 @@ import { VerovioToolkit } from "verovio/esm";
 import { EditHistory, editElement } from "./editHistory";
 import { measureDoubts } from "./scoreConfidence";
 import {
+  adjacentNote,
+  deleteNote,
   describeNote,
+  durationNeedsRescale,
   findInferredTime,
   findNote,
   firstTime,
+  insertNoteAfter,
   parseScore,
   scoreMeasures,
   serializeScore,
+  setAlter,
+  setDuration,
+  setStep,
   setTime,
   transposeNote,
 } from "./scoreModel";
@@ -44,6 +51,22 @@ const TAP_RADIUS_PX = 24;
 const DOUBT_COLORS = { bar: "rgba(255, 140, 0, 0.28)", symbols: "rgba(255, 210, 0, 0.25)" };
 // Indicaciones de compás más habituales, para corregir la que deduce el motor.
 const COMMON_TIMES = ["2/4", "3/4", "4/4", "2/2", "3/8", "6/8"];
+// Botones de figura: etiqueta (fracción de redonda) y nombre.
+const DURATION_BUTTONS = [
+  ["whole", "1", "Redonda (7)"],
+  ["half", "1/2", "Blanca (6)"],
+  ["quarter", "1/4", "Negra (5)"],
+  ["eighth", "1/8", "Corchea (4)"],
+  ["16th", "1/16", "Semicorchea (3)"],
+  ["32nd", "1/32", "Fusa (2)"],
+];
+// Teclas de figura, como en MuseScore.
+const DURATION_KEYS = { 2: "32nd", 3: "16th", 4: "eighth", 5: "quarter", 6: "half", 7: "whole" };
+const ACCIDENTAL_BUTTONS = [
+  [-1, "♭", "Bemol (-)"],
+  [0, "♮", "Becuadro (=)"],
+  [1, "♯", "Sostenido (+)"],
+];
 
 let toolkitPromise = null;
 
@@ -143,6 +166,8 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
   const [saving, setSaving] = useState(false);
   // Compás deducido por el motor (no impreso) pendiente de confirmar, p. ej. "2/4".
   const [inferredTime, setInferredTime] = useState(null);
+  // Figura, puntillos y alteración de la nota seleccionada (para marcar los botones).
+  const [selectedInfo, setSelectedInfo] = useState(null);
 
   // En nativo `confidence` llega como un objeto nuevo en cada render (cruza el puente):
   // se compara por contenido para no recalcular ni redibujar sin motivo.
@@ -229,6 +254,7 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
         historyRef.current = new EditHistory();
         selectedRef.current = null;
         setSelection(null);
+        setSelectedInfo(null);
         nextDoubtRef.current = 0;
         const { ms, mapped } = afterChange();
         const notes = xmlDoc.querySelectorAll("note").length;
@@ -258,6 +284,36 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
     return [prefix, text].filter(Boolean).join(" · ") || null;
   }, []);
 
+  /** Marca en el dibujo la nota seleccionada y avisa de qué figura y alteración tiene. */
+  const highlightSelected = useCallback(() => {
+    const container = containerRef.current;
+    container.querySelectorAll(".sel").forEach((el) => el.classList.remove("sel"));
+    const note = findNote(xmlDocRef.current, selectedRef.current);
+    if (!note) {
+      selectedRef.current = null;
+      setSelectedInfo(null);
+      return;
+    }
+    container.querySelector(`[data-en="${selectedRef.current}"]`)?.classList.add("sel");
+    setSelectedInfo({
+      type: note.querySelector("type")?.textContent || null,
+      dots: note.querySelectorAll(":scope > dot").length,
+      alter: note.querySelector("pitch")
+        ? Number(note.querySelector("pitch > alter")?.textContent || 0)
+        : null,
+    });
+  }, []);
+
+  /** Selecciona la nota `id` (o nada) y la describe. */
+  const select = useCallback(
+    (id, prefix) => {
+      selectedRef.current = id;
+      highlightSelected();
+      setSelection(describeSelection(prefix));
+    },
+    [describeSelection, highlightSelected]
+  );
+
   /** Aplica una edición a través del historial (así se puede deshacer). */
   const apply = useCallback(
     (command) => {
@@ -269,63 +325,152 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
     [afterChange, report]
   );
 
-  const transpose = useCallback(
-    (delta) => {
+  /**
+   * Edita la nota seleccionada con `mutate(note)`. El comando guarda el compás
+   * (las alteraciones y las barras de unión dependen de las notas vecinas) o la
+   * parte entera si `wholePart(note)` (cuando cambian las divisiones).
+   * Si `mutate` devuelve un id (o null), pasa a ser la nota seleccionada.
+   */
+  const editSelected = useCallback(
+    (label, mutate, wholePart = () => false) => {
       const note = findNote(xmlDocRef.current, selectedRef.current);
-      if (!note) return;
-      const command = editElement(note, (el) => transposeNote(el, delta), "altura");
-      if (apply(command)) setSelection(describeSelection());
+      if (!note) {
+        setSelection("Selecciona primero una nota o un silencio.");
+        return;
+      }
+      const target = wholePart(note) ? note.closest("part") : note.closest("measure");
+      const command = editElement(target, () => mutate(note), label);
+      if (!apply(command)) return;
+      const result = command.result;
+      select(typeof result === "string" || result === null ? result : selectedRef.current);
     },
-    [apply, describeSelection]
+    [apply, select]
+  );
+
+  const transpose = useCallback(
+    (delta) =>
+      editSelected("altura", (note) =>
+        // Un silencio pasa a ser una nota (con el nombre de la anterior).
+        note.querySelector("pitch") ? transposeNote(note, delta) : setStep(note)
+      ),
+    [editSelected]
+  );
+  const changeStep = useCallback(
+    (step) => editSelected("nota", (note) => setStep(note, step)),
+    [editSelected]
+  );
+  const changeAlter = useCallback(
+    (alter) => editSelected("alteración", (note) => setAlter(note, alter)),
+    [editSelected]
+  );
+  const changeDuration = useCallback(
+    (type, dots) =>
+      editSelected(
+        "duración",
+        (note) => setDuration(note, type ?? note.querySelector("type")?.textContent, dots ?? 0),
+        (note) => durationNeedsRescale(note, type ?? "quarter", dots ?? 0)
+      ),
+    [editSelected]
+  );
+  const toggleDot = useCallback(() => {
+    const note = findNote(xmlDocRef.current, selectedRef.current);
+    const type = note?.querySelector("type")?.textContent;
+    if (!type) return;
+    changeDuration(type, note.querySelectorAll(":scope > dot").length ? 0 : 1);
+  }, [changeDuration]);
+  const removeNote = useCallback(() => editSelected("borrar", deleteNote), [editSelected]);
+  const insertNote = useCallback(
+    () => editSelected("insertar", (note) => insertNoteAfter(note).getAttribute("id")),
+    [editSelected]
+  );
+  const moveSelection = useCallback(
+    (direction) => {
+      const note = findNote(xmlDocRef.current, selectedRef.current);
+      const next = note && adjacentNote(note, direction);
+      if (!next) return;
+      select(next.getAttribute("id"));
+      containerRef.current
+        .querySelector(`[data-en="${selectedRef.current}"]`)
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      report({ type: "measure", number: next.closest("measure")?.getAttribute("number") });
+    },
+    [select, report]
   );
 
   const undo = useCallback(() => {
     const command = historyRef.current?.undo();
     if (!command) return;
     afterChange();
-    setSelection(describeSelection(`Deshecho: ${command.label}`));
-  }, [afterChange, describeSelection]);
+    select(selectedRef.current, `Deshecho: ${command.label}`);
+  }, [afterChange, select]);
 
   const redo = useCallback(() => {
     const command = historyRef.current?.redo();
     if (!command) return;
     afterChange();
-    setSelection(describeSelection(`Rehecho: ${command.label}`));
-  }, [afterChange, describeSelection]);
+    select(selectedRef.current, `Rehecho: ${command.label}`);
+  }, [afterChange, select]);
 
-  // Teclado (web y teclados físicos): Ctrl+Z / Ctrl+Y (o Ctrl+Mayús+Z), ↑↓ semitono, Mayús+↑↓ octava.
+  // Teclado (web y teclados físicos), con atajos parecidos a los de MuseScore.
   useEffect(() => {
     const handleKey = (event) => {
       if (event.target?.closest?.("input, textarea, [contenteditable]")) return;
       const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
+      let handled = true;
       if (mod && key === "z") {
-        event.preventDefault();
         if (event.shiftKey) redo();
         else undo();
       } else if (mod && key === "y") {
-        event.preventDefault();
         redo();
-      } else if (
-        !mod &&
-        (event.key === "ArrowUp" || event.key === "ArrowDown") &&
-        selectedRef.current
-      ) {
-        event.preventDefault();
+      } else if (mod || !selectedRef.current) {
+        handled = false;
+      } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
         const step = event.shiftKey ? 12 : 1;
         transpose(event.key === "ArrowUp" ? step : -step);
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        moveSelection(event.key === "ArrowRight" ? 1 : -1);
+      } else if (/^[a-g]$/.test(key)) {
+        changeStep(key.toUpperCase());
+      } else if (DURATION_KEYS[event.key]) {
+        changeDuration(DURATION_KEYS[event.key]);
+      } else if (event.key === ".") {
+        toggleDot();
+      } else if (event.key === "+" || event.key === "#") {
+        changeAlter(1);
+      } else if (event.key === "-") {
+        changeAlter(-1);
+      } else if (event.key === "=") {
+        changeAlter(0);
+      } else if (event.key === "Delete" || event.key === "Backspace") {
+        removeNote();
+      } else if (event.key === "Insert" || key === "i") {
+        insertNote();
+      } else {
+        handled = false;
       }
+      if (handled) event.preventDefault();
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [undo, redo, transpose]);
+  }, [
+    undo,
+    redo,
+    transpose,
+    moveSelection,
+    changeStep,
+    changeDuration,
+    toggleDot,
+    changeAlter,
+    removeNote,
+    insertNote,
+  ]);
 
   /** Explicación de las dudas del compás `number` (o null si no tiene). */
   const doubtText = (number) => doubts.get(number)?.reasons.join(" ") || null;
 
   const handleTap = (event) => {
-    const container = containerRef.current;
-    const el = findTappedNote(container, event);
+    const el = findTappedNote(containerRef.current, event);
     const measureEl = (el || event.target).closest?.("g.measure");
     const doubt = measureEl ? doubtText(measureEl.dataset.number) : null;
     if (measureEl?.dataset.number) report({ type: "measure", number: measureEl.dataset.number });
@@ -333,12 +478,9 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
       if (doubt) setSelection(`Compás ${measureEl.dataset.number}: ${doubt}`);
       return;
     }
-    container.querySelectorAll(".sel").forEach((n) => n.classList.remove("sel"));
-    el.classList.add("sel");
-    selectedRef.current = el.dataset.en;
-    const text = describeSelection();
-    setSelection(doubt ? `${text} · ${doubt}` : text);
-    report({ type: "select", id: el.dataset.en, text });
+    select(el.dataset.en);
+    if (doubt) setSelection(`${describeSelection()} · ${doubt}`);
+    report({ type: "select", id: el.dataset.en });
   };
 
   /** Lleva al siguiente compás dudoso y explica por qué lo es. */
@@ -381,6 +523,11 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
 
   const { canUndo, canRedo, dirty } = historyState;
   const disabledStyle = (enabled) => ({ ...styles.button, opacity: enabled ? 1 : 0.4 });
+  const paletteStyle = (active) => ({
+    ...styles.paletteButton,
+    ...(active ? styles.paletteActive : null),
+    opacity: selectedInfo ? 1 : 0.4,
+  });
 
   return (
     <div style={styles.root}>
@@ -402,12 +549,6 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
         >
           ↷
         </button>
-        <button style={styles.button} onClick={() => transpose(1)} title="Subir un semitono (↑)">
-          ▲
-        </button>
-        <button style={styles.button} onClick={() => transpose(-1)} title="Bajar un semitono (↓)">
-          ▼
-        </button>
         {doubtNumbers.length > 0 && (
           <button
             style={{ ...styles.button, ...styles.doubts }}
@@ -427,6 +568,73 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
             {saving ? "Guardando…" : dirty ? "Guardar" : "Guardado"}
           </button>
         )}
+      </div>
+      <div style={styles.palette}>
+        {DURATION_BUTTONS.map(([type, label, title]) => (
+          <button
+            key={type}
+            style={paletteStyle(selectedInfo?.type === type)}
+            disabled={!selectedInfo}
+            onClick={() => changeDuration(type, selectedInfo?.dots)}
+            title={title}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          style={paletteStyle(selectedInfo?.dots > 0)}
+          disabled={!selectedInfo}
+          onClick={toggleDot}
+          title="Puntillo (.)"
+        >
+          ·
+        </button>
+        <span style={styles.separator} />
+        {ACCIDENTAL_BUTTONS.map(([alter, label, title]) => (
+          <button
+            key={alter}
+            style={paletteStyle(selectedInfo?.alter === alter)}
+            disabled={selectedInfo?.alter == null}
+            onClick={() => changeAlter(alter)}
+            title={title}
+          >
+            {label}
+          </button>
+        ))}
+        <span style={styles.separator} />
+        <button
+          style={paletteStyle(false)}
+          disabled={!selectedInfo}
+          onClick={() => transpose(1)}
+          title="Subir un semitono (↑; Mayús+↑ una octava). En un silencio, lo convierte en nota."
+        >
+          ▲
+        </button>
+        <button
+          style={paletteStyle(false)}
+          disabled={!selectedInfo}
+          onClick={() => transpose(-1)}
+          title="Bajar un semitono (↓; Mayús+↓ una octava)"
+        >
+          ▼
+        </button>
+        <span style={styles.separator} />
+        <button
+          style={paletteStyle(false)}
+          disabled={!selectedInfo}
+          onClick={insertNote}
+          title="Insertar una nota igual detrás (I)"
+        >
+          + nota
+        </button>
+        <button
+          style={paletteStyle(false)}
+          disabled={!selectedInfo}
+          onClick={removeNote}
+          title="Borrar: una nota pasa a silencio; un silencio se quita (Supr)"
+        >
+          Borrar
+        </button>
       </div>
       {inferredTime && (
         <div style={styles.banner}>
@@ -464,6 +672,18 @@ const styles = {
   info: { fontSize: 13, flex: 1 },
   save: { fontSize: 15, padding: "0 12px" },
   doubts: { fontSize: 15, background: "#ffe1b3" },
+  palette: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 4,
+    padding: "4px 8px 8px",
+    background: "#f3f3f3",
+    borderBottom: "1px solid #ddd",
+  },
+  paletteButton: { minWidth: 40, minHeight: 40, fontSize: 15, padding: "0 6px" },
+  paletteActive: { background: "#d9ccff", border: "2px solid #5e3cd6", fontWeight: "bold" },
+  separator: { width: 1, alignSelf: "stretch", background: "#ccc", margin: "0 4px" },
   banner: {
     display: "flex",
     flexWrap: "wrap",

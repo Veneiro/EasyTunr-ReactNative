@@ -44,9 +44,9 @@
 | ID | Requisito | Estado |
 |----|-----------|--------|
 | RF-30 | Ver la partitura convertida en el editor, igual en web y en móvil. | ✅ (Verovio, se abre desde la biblioteca) |
-| RF-31 | Seleccionar una nota o silencio con ratón, teclado o toque. | 🟡 (ratón y toque; con teclado solo se cambia la altura) |
-| RF-32 | Cambiar altura, duración y alteración de una nota. | 🟡 (altura por semitonos) |
-| RF-33 | Insertar y borrar notas y silencios. | ⏳ |
+| RF-31 | Seleccionar una nota o silencio con ratón, teclado o toque. | ✅ (toque/ratón, y ← → con teclado) |
+| RF-32 | Cambiar altura, duración y alteración de una nota. | ✅ (semitonos, nombre A–G, figura y puntillo, ♭ ♮ ♯) |
+| RF-33 | Insertar y borrar notas y silencios. | ✅ (insertar duplica la nota; borrar deja un silencio o lo quita) |
 | RF-34 | Cambiar armadura y compás. | 🟡 (confirmar o corregir el compás que deduce el motor) |
 | RF-35 | Deshacer y rehacer. | ✅ (patrón Command, botones y Ctrl+Z / Ctrl+Y) |
 | RF-36 | Guardar la versión corregida sin perder la salida original del OMR. | ✅ (cada guardado es una versión nueva) |

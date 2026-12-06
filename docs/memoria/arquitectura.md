@@ -171,7 +171,7 @@ Especificación completa en `/docs` (Swagger UI) y `/openapi.json`.
 
 ## 6. Patrones y decisiones de diseño
 - **Strategy** para los motores OMR: `OMREngine` con `CopisteriaEngine` y `ClarityEngine`, elegidos con `OMR_ENGINE` (D8).
-- **Command** para deshacer/rehacer en el editor: cada edición es un comando (`editElement`) que guarda una copia del elemento del MusicXML antes y después del cambio. `EditHistory` lleva las pilas de deshacer y rehacer y sabe si hay cambios sin guardar (`screens/components/editHistory.js`).
+- **Command** para deshacer/rehacer en el editor: cada edición es un comando (`editElement`) que guarda una copia del elemento del MusicXML (el compás o, si cambian las divisiones, la parte) antes y después del cambio, y lo localiza por su posición en el documento (D10). `EditHistory` lleva las pilas de deshacer y rehacer y sabe si hay cambios sin guardar (`screens/components/editHistory.js`).
 - **Modelo separado del dibujo:** las operaciones sobre el MusicXML (`scoreModel.js`) no saben nada de Verovio, así que se prueban con Jest sin navegador.
 - **Fuente de verdad única en el editor:** el DOM del MusicXML; Verovio solo dibuja. Así el formato que se guarda y se exporta es el mismo que se edita.
 - **Proceso asíncrono con sondeo** (`202` + `task_id` + `GET` de estado) en vez de mantener abierta la petición durante la conversión.

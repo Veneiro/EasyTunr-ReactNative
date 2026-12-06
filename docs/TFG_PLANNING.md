@@ -65,6 +65,7 @@
 | D7 | Captura en móvil | Escáner de documentos nativo con `react-native-document-scanner-plugin` (ML Kit / VisionKit) → requiere development build, no Expo Go | ✅ probado en Android (6 dic) |
 | D8 | Motor OMR | Motor intercambiable detrás de `omr/` (patrón Strategy): **Clarity-OMR** y **copisteria** (KobiMusic, Python, Apache-2.0, modelos copista-2m/28m). Se elige el motor por defecto según la comparativa con el conjunto de prueba. | ✅ implementado (6 dic): copisteria 2m por defecto; se revisa con la comparativa de la semana H |
 | D9 | Confianza del OMR en el editor | Script propio que ejecuta copisteria y exporta el compás de cada símbolo (`confidence.json`); el editor sombrea los compases dudosos y pide el compás si el motor lo ha deducido | ✅ implementado (6 dic) |
+| D10 | Comandos de edición | Cada comando localiza su elemento por posición en el documento (no por referencia) y guarda el compás o la parte, según lo que toque la edición | ✅ implementado (6 dic) |
 
 ---
 
@@ -125,8 +126,8 @@
 - [x] Componente editor (web) con la librería elegida, integrado en web y en la app, con indicador de carga y precarga del WebView (la primera apertura en desarrollo tarda ~20 s).
 - [ ] Medir la apertura del editor en una build de producción (la app escribe `[editor] abierto en … ms` en el log) → E2.
 - [x] Modelo interno editable sobre el DOM del MusicXML (ids propios por nota; Verovio no conserva los del MusicXML, se emparejan por compás/voz/orden). Optimización si hace falta: redibujar solo la página visible (en un móvil real una página tarda ~70 ms; solo pesa con partituras largas o móviles lentos).
-- [ ] Selección de nota/silencio con ratón, teclado (flechas, ↑↓ altura, 1–7 duración, Supr) y toque.
-- [ ] Insertar/borrar notas y silencios; alteraciones; armadura y compás.
+- [x] Selección de nota/silencio con ratón, teclado (flechas, ↑↓ altura, 1–7 duración, Supr) y toque.
+- [ ] Insertar/borrar notas y silencios; alteraciones; armadura y compás. *(hecho todo salvo cambiar la armadura y el compás en mitad de la obra; el compás inicial ya se confirma)*
 - [x] Deshacer/rehacer (patrón Command).
 - [x] Guardar versión en backend (`PUT /sheets/<key>/musicxml`, historial de versiones) **sin pisar la salida original del OMR** (hace falta para las métricas y para medir cuánto corrige el usuario).
 - [ ] Exportar MusicXML / MIDI / PDF (en móvil, compartir).
@@ -209,3 +210,12 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
 - **2026-12-06** · Imagen original junto al editor (RF-39): el runner de copisteria exporta también la caja de cada compás y el tamaño de la página (`confidence.json`, formato 2), y con los PDF se guarda la página renderizada. En pantalla ancha la imagen va a la izquierda del editor y en móvil debajo (se puede ocultar). Al seleccionar una nota o un compás, hace zoom sobre ese compás y lo recuadra. Las cajas se han comprobado dibujándolas sobre la foto de Cumbias. Siguiente: probarlo en el móvil, y después indicador de carga y precarga del editor, y deshacer/rehacer.
 - **2026-12-06** · Indicador de carga del editor: tapa el editor hasta que la partitura está dibujada, con la fase («Abriendo el editor…» mientras el WebView descarga su código, «Cargando el motor de partituras…» mientras se compila Verovio), los segundos de espera a partir de 5 s y el error si falla. Precarga: Conversiones monta un ScoreView invisible que descarga el código del editor y compila Verovio. La app escribe en el log el tiempo total de apertura. También: Docker en WSL con GPU (`wsl-setup-gpu.sh`); hubo que quitar de `~/.docker/config.json` el `credsStore` que había dejado Docker Desktop. Siguiente: medir la apertura en el móvil, y deshacer/rehacer.
 - **2026-12-06** · Deshacer/rehacer con el patrón Command. `editHistory.js` tiene `EditHistory` y el comando `editElement`, que guarda una copia del elemento antes y después del cambio y la restaura en el mismo nodo, así que la selección sigue valiendo. Deshacer hasta lo guardado vuelve a «Guardado». Las operaciones sobre el MusicXML pasan a `scoreModel.js`, sin nada de dibujo. Botones ↶ ↷ y teclado: Ctrl+Z, Ctrl+Y o Ctrl+Mayús+Z, ↑↓ para un semitono y Mayús+↑↓ para una octava. El cambio de compás también se deshace. Jest (`jest-expo/web`) con 29 pruebas del modelo y del historial (`npm test`). Siguiente: cambiar la duración, alteraciones e insertar/borrar notas.
+- **2026-12-06** · Ediciones del editor:
+  - **Figura y puntillo:** si la nueva duración no cabe en las divisiones, se multiplican en toda la parte; las barras de unión se reparan.
+  - **Alteraciones ♭ ♮ ♯:** las alteraciones escritas del compás se recalculan según la armadura y las notas anteriores. Esto arregla un fallo: al transponer se perdía el sostenido.
+  - **Nombre de nota con A–G:** un silencio pasa a ser nota.
+  - **Insertar y borrar:** insertar duplica la nota; borrar convierte una nota en silencio, quita un silencio o quita una nota de un acorde.
+  - **Teclado:** navegación con ← →, y paleta de botones para el móvil.
+  - **Deshacer:** los comandos localizan su elemento por posición en el documento, así que se puede deshacer aunque otra edición haya restaurado el compás o la parte entera.
+  - **Pruebas:** 47 con Jest, y una prueba aparte con Verovio en Node que dibuja la partitura de Cumbias editada sin errores.
+  - **Siguiente:** avisar de los compases cuya duración no cuadra (RF-38) y unir compases partidos por barras falsas.

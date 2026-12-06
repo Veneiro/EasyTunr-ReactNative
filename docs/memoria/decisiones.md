@@ -99,3 +99,14 @@
   - La confianza se refiere a los compases de la salida del OMR por su número: sirve para las versiones corregidas mientras no se añadan o borren compases.
   - Los umbrales (0,5 y 0,8) son provisionales y se ajustarán con E4.
   - El mismo `confidence.json` lleva la caja de cada compás en la página. Con eso, la imagen original junto al editor hace zoom al compás seleccionado (RF-39). Con un PDF, las cajas se refieren a la página que renderiza el motor, así que esa página se guarda (`.page.png`).
+
+## D10 · Comandos de edición localizados por posición
+- **Fecha:** 6 dic 2026 · **Estado:** implementada.
+- **Contexto:** las primeras ediciones (cambiar la altura) solo tocaban una nota, y el comando guardaba una referencia a ella. Las nuevas tocan más:
+  - las alteraciones escritas y las barras de unión dependen de las notas vecinas del compás;
+  - una figura que no cabe en las divisiones obliga a reescribir las duraciones de toda la parte.
+
+  Al deshacer una de estas ediciones se restaura el compás o la parte, y los nodos de dentro se sustituyen: las referencias guardadas en otros comandos dejarían de valer.
+- **Decisión:** cada comando guarda la posición del elemento en el documento (índices desde la raíz) y lo busca cada vez que se ejecuta o se deshace. El ámbito del comando es el compás de la nota editada, o la parte cuando cambian las divisiones.
+- **Motivo:** como el historial es lineal, al deshacer o rehacer un comando el documento está exactamente como cuando se creó, así que la posición es válida. Además es más barato que guardar la partitura entera en cada paso. Lo comprueba una prueba que mezcla ediciones de nota, compás y parte y deshace y rehace todo.
+- **Consecuencia:** borrar una nota la convierte en silencio (como en MuseScore) para no descuadrar el compás. Quitar tiempo de verdad se hace borrando el silencio.

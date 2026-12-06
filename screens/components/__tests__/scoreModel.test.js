@@ -110,8 +110,8 @@ describe("transposeNote", () => {
 describe("describeNote", () => {
   it("describe compás, altura y figura", () => {
     const doc = parseScore(score([rest, note("F", 4, { alter: 1, type: "eighth" })]));
-    expect(describeNote(findNote(doc, "en1"))).toBe("compás 2 · F♯4 · eighth");
-    expect(describeNote(findNote(doc, "en0"))).toBe("compás 1 · silencio · quarter");
+    expect(describeNote(findNote(doc, "en1"))).toBe("compás 2 · F♯4 · corchea");
+    expect(describeNote(findNote(doc, "en0"))).toBe("compás 1 · silencio · negra");
   });
 });
 
