@@ -5,14 +5,19 @@
 import { EditHistory, editElement } from "../editHistory";
 import {
   adjacentNote,
+  chordNeighbour,
   deleteNote,
+  drawnNotesByVoice,
   findNote,
-  insertNoteAfter,
   parseScore,
+  removeWithTime,
+  respellNote,
   serializeScore,
   setAlter,
   setDuration,
-  setStep,
+  stepDiatonic,
+  tieTarget,
+  toggleTie,
   transposeNote,
 } from "../scoreModel";
 
@@ -130,27 +135,7 @@ describe("alteraciones", () => {
   });
 });
 
-describe("setStep", () => {
-  it("elige la octava más cercana a la nota anterior y aplica la armadura", () => {
-    const doc = parseScore(score([n("E", 5) + r()], { fifths: 1 }));
-    setStep(findNote(doc, "en1"), "F"); // el silencio pasa a ser Fa♯5 (Sol mayor)
-    const note = findNote(doc, "en1");
-    expect(note.querySelector("rest")).toBeNull();
-    expect([text(note, "step"), text(note, "alter"), text(note, "octave")]).toEqual([
-      "F",
-      "1",
-      "5",
-    ]);
-  });
-
-  it("cambia de nombre una nota sin saltar de octava", () => {
-    const doc = parseScore(score([n("B", 4)]));
-    setStep(findNote(doc, "en0"), "C");
-    expect(text(findNote(doc, "en0"), "octave")).toBe("5");
-  });
-});
-
-describe("deleteNote / insertNoteAfter", () => {
+describe("deleteNote / removeWithTime", () => {
   it("borrar una nota la cambia por un silencio de la misma duración", () => {
     const doc = parseScore(score([n("C", 4, { acc: "sharp", alter: 1 }) + n("D", 4)]));
     expect(deleteNote(findNote(doc, "en0"))).toBe("en0");
@@ -160,10 +145,30 @@ describe("deleteNote / insertNoteAfter", () => {
     expect(text(rest, "duration")).toBe("2");
   });
 
-  it("borrar un silencio lo quita y selecciona el siguiente", () => {
+  it("un silencio no se borra (como en MuseScore)", () => {
     const doc = parseScore(score([r() + n("D", 4)]));
-    expect(deleteNote(findNote(doc, "en0"))).toBe("en1");
-    expect(notes(doc)).toHaveLength(1);
+    expect(deleteNote(findNote(doc, "en0"))).toBe(false);
+    expect(notes(doc)).toHaveLength(2);
+  });
+
+  it("removeWithTime quita el acorde o el silencio con su tiempo", () => {
+    const doc = parseScore(score([n("C", 4) + n("E", 4, { chord: true }) + r() + n("D", 4)]));
+    expect(removeWithTime(findNote(doc, "en1"))).toBe("en2");
+    expect(removeWithTime(findNote(doc, "en2"))).toBe("en3");
+    expect(notes(doc).map((el) => el.getAttribute("id"))).toEqual(["en3"]);
+  });
+
+  it("removeWithTime acorta el <backup> para que la otra voz siga en su sitio", () => {
+    const doc = parseScore(
+      score([
+        n("C", 5) +
+          n("D", 5) +
+          "<backup><duration>4</duration></backup>" +
+          n("C", 3, { dur: 4, type: "half" }),
+      ])
+    );
+    removeWithTime(findNote(doc, "en1"));
+    expect(doc.querySelector("backup duration").textContent).toBe("2");
   });
 
   it("borrar la nota principal de un acorde deja la siguiente como principal", () => {
@@ -175,15 +180,6 @@ describe("deleteNote / insertNoteAfter", () => {
     expect(findNote(doc, "en2").querySelector("chord")).not.toBeNull();
   });
 
-  it("insertar duplica la nota detrás (y detrás de su acorde) con un id nuevo", () => {
-    const doc = parseScore(score([n("C", 4) + n("E", 4, { chord: true }) + n("D", 4)]));
-    const inserted = insertNoteAfter(findNote(doc, "en1"));
-    expect(inserted.getAttribute("id")).toBe("en3");
-    expect(notes(doc).map((el) => el.getAttribute("id"))).toEqual(["en0", "en1", "en3", "en2"]);
-    expect(inserted.querySelector("chord")).toBeNull();
-    expect(text(inserted, "step")).toBe("C");
-  });
-
   it("adjacentNote recorre las notas sin entrar en los acordes", () => {
     const doc = parseScore(score([n("C", 4) + n("E", 4, { chord: true }) + n("D", 4)]));
     expect(adjacentNote(findNote(doc, "en0"), 1).getAttribute("id")).toBe("en2");
@@ -192,8 +188,80 @@ describe("deleteNote / insertNoteAfter", () => {
   });
 });
 
+describe("altura: grados, enarmonías y acordes", () => {
+  it("stepDiatonic sube un grado con la alteración de la armadura", () => {
+    const doc = parseScore(score([n("E", 4) + n("B", 4)], { fifths: 1 }));
+    stepDiatonic(findNote(doc, "en0"), 1);
+    expect([text(findNote(doc, "en0"), "step"), text(findNote(doc, "en0"), "alter")]).toEqual([
+      "F",
+      "1",
+    ]);
+    stepDiatonic(findNote(doc, "en1"), 1); // Si4 → Do5
+    expect([text(findNote(doc, "en1"), "step"), text(findNote(doc, "en1"), "octave")]).toEqual([
+      "C",
+      "5",
+    ]);
+  });
+
+  it("respellNote alterna Do♯ y Re♭, y Mi y Fa♭", () => {
+    const doc = parseScore(score([n("C", 4, { alter: 1 }) + n("E", 4)]));
+    respellNote(findNote(doc, "en0"));
+    expect([text(findNote(doc, "en0"), "step"), text(findNote(doc, "en0"), "alter")]).toEqual([
+      "D",
+      "-1",
+    ]);
+    respellNote(findNote(doc, "en0"));
+    expect([text(findNote(doc, "en0"), "step"), text(findNote(doc, "en0"), "alter")]).toEqual([
+      "C",
+      "1",
+    ]);
+    respellNote(findNote(doc, "en1"));
+    expect([text(findNote(doc, "en1"), "step"), text(findNote(doc, "en1"), "alter")]).toEqual([
+      "F",
+      "-1",
+    ]);
+  });
+
+  it("chordNeighbour va a la nota de arriba o de abajo del acorde", () => {
+    const doc = parseScore(
+      score([n("E", 4) + n("C", 4, { chord: true }) + n("G", 4, { chord: true })])
+    );
+    expect(chordNeighbour(findNote(doc, "en0"), 1).getAttribute("id")).toBe("en2");
+    expect(chordNeighbour(findNote(doc, "en0"), -1).getAttribute("id")).toBe("en1");
+    expect(chordNeighbour(findNote(doc, "en2"), 1)).toBeNull();
+  });
+});
+
+describe("ligaduras", () => {
+  it("liga con la siguiente nota de la misma altura, aunque esté en el compás siguiente", () => {
+    const doc = parseScore(score([n("C", 4) + n("G", 4), n("G", 4)]));
+    expect(tieTarget(findNote(doc, "en0"))).toBeNull();
+    expect(toggleTie(findNote(doc, "en0"))).toBe(false);
+    expect(toggleTie(findNote(doc, "en1"))).toBe(true);
+    expect(findNote(doc, "en1").querySelector('tie[type="start"]')).not.toBeNull();
+    expect(findNote(doc, "en1").querySelector('notations > tied[type="start"]')).not.toBeNull();
+    expect(findNote(doc, "en2").querySelector('tie[type="stop"]')).not.toBeNull();
+  });
+
+  it("volver a pulsar quita la ligadura de las dos notas", () => {
+    const doc = parseScore(score([n("C", 4) + n("C", 4)]));
+    toggleTie(findNote(doc, "en0"));
+    toggleTie(findNote(doc, "en0"));
+    expect(doc.querySelector("tie, tied, notations")).toBeNull();
+  });
+});
+
+describe("drawnNotesByVoice", () => {
+  it("agrupa por voz y no cuenta los silencios invisibles (Verovio no los dibuja como notas)", () => {
+    const hidden = '<note print-object="no"><rest/><duration>2</duration><voice>1</voice></note>';
+    const doc = parseScore(score([n("C", 4) + hidden + n("D", 4)]));
+    const [voice] = drawnNotesByVoice(doc.querySelector("measure"));
+    expect(voice.map((el) => el.getAttribute("id"))).toEqual(["en0", "en2"]);
+  });
+});
+
 describe("deshacer ediciones que tocan el compás o la parte", () => {
-  it("deshace un borrado, una inserción y un cambio de divisiones en cualquier orden", () => {
+  it("deshace una transposición, un cambio de divisiones y un borrado en cualquier orden", () => {
     const doc = parseScore(score([n("C", 4) + n("D", 4), n("E", 4, { dur: 4, type: "half" })]));
     const history = new EditHistory();
     const states = [serializeScore(doc)];
@@ -205,9 +273,9 @@ describe("deshacer ediciones que tocan el compás o la parte", () => {
     const part = doc.querySelector("part");
     history.execute(editElement(part, () => setDuration(findNote(doc, "en1"), "32nd"), "duración"));
     states.push(serializeScore(doc));
-    // 3. Insertar detrás de la primera (comando sobre el compás).
+    // 3. Quitar la segunda con su tiempo (comando sobre el compás).
     const measure = findNote(doc, "en0").closest("measure");
-    history.execute(editElement(measure, () => insertNoteAfter(findNote(doc, "en0")), "insertar"));
+    history.execute(editElement(measure, () => removeWithTime(findNote(doc, "en1")), "quitar"));
     states.push(serializeScore(doc));
     // 4. Volver a transponer la primera: su nodo ya no es el original (el compás se restauró).
     history.execute(editElement(findNote(doc, "en0"), (el) => transposeNote(el, 1), "altura"));

@@ -67,6 +67,7 @@
 | D9 | Confianza del OMR en el editor | Script propio que ejecuta copisteria y exporta el compás de cada símbolo (`confidence.json`); el editor sombrea los compases dudosos y pide el compás si el motor lo ha deducido | ✅ implementado (6 dic) |
 | D10 | Comandos de edición | Cada comando localiza su elemento por posición en el documento (no por referencia) y guarda el compás o la parte, según lo que toque la edición | ✅ implementado (6 dic) |
 | D11 | Duración de los compases | Avisar de los compases que no cuadran y de los que solo cuadran con el relleno invisible del OMR; «unir compás» quita la barra y el relleno | ✅ implementado (6 dic) |
+| D12 | Manejo del editor | Igual que MuseScore 4 (atajos, modo escritura con cursor, barra de herramientas) sobre el motor propio; se descarta integrar Aria/MuseScore (nativo, sin web, GPL v3) | ✅ implementado (6 dic) |
 
 ---
 
@@ -127,12 +128,12 @@
 - [x] Componente editor (web) con la librería elegida, integrado en web y en la app, con indicador de carga y precarga del WebView (la primera apertura en desarrollo tarda ~20 s).
 - [ ] Medir la apertura del editor en una build de producción (la app escribe `[editor] abierto en … ms` en el log) → E2.
 - [x] Modelo interno editable sobre el DOM del MusicXML (ids propios por nota; Verovio no conserva los del MusicXML, se emparejan por compás/voz/orden). Optimización si hace falta: redibujar solo la página visible (en un móvil real una página tarda ~70 ms; solo pesa con partituras largas o móviles lentos).
-- [x] Selección de nota/silencio con ratón, teclado (flechas, ↑↓ altura, 1–7 duración, Supr) y toque.
+- [x] Selección de nota/silencio con ratón, teclado y toque, con los atajos de MuseScore (D12).
 - [ ] Insertar/borrar notas y silencios; alteraciones; armadura y compás. *(hecho todo salvo cambiar la armadura y el compás en mitad de la obra; el compás inicial ya se confirma)*
 - [x] Deshacer/rehacer (patrón Command).
 - [x] Guardar versión en backend (`PUT /sheets/<key>/musicxml`, historial de versiones) **sin pisar la salida original del OMR** (hace falta para las métricas y para medir cuánto corrige el usuario).
 - [ ] Exportar MusicXML / MIDI / PDF (en móvil, compartir).
-- [x] Pruebas unitarias del modelo del editor y de undo/redo (Jest). *(29 pruebas; se irán añadiendo con cada edición nueva)*
+- [x] Pruebas unitarias del modelo del editor y de undo/redo (Jest). *(119 pruebas; se irán añadiendo con cada edición nueva)*
 - [ ] Memoria: capítulos de análisis y diseño.
 
 ### Semanas F–G · 9 – 18 ene — Móvil, preprocesado y calidad
@@ -227,3 +228,17 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
   - Los avisos se sombrean en rojo (duración), naranja (barra dudosa) o amarillo (símbolos), y se recalculan en cada edición.
   - Pruebas: 63 con Jest; Verovio dibuja Cumbias unida sin errores y con el mismo número de compases.
   - Siguiente: exportar (MusicXML/MIDI/PDF, compartir en móvil), o empezar el conjunto de prueba y el script de métricas (semana B, que va con retraso).
+- **2026-12-06** · Editor con el manejo de MuseScore (D12). Se descartó usar Aria como base: es nativo, no tiene web y es GPL v3.
+  - Atajos de MuseScore 4 sacados del manual oficial, en `editorKeys.js` con su prueba.
+  - Modo escritura (N) con cursor (`scoreInput.js`):
+    - A–G escribe con la figura elegida (1–7) sobrescribiendo, y lo que sobra queda como silencio.
+    - 0 silencio; Mayús+A–G añade al acorde; Alt+2–9 añade un intervalo; T ligadura.
+    - Ctrl+I modo inserción.
+    - Se puede escribir sobre el relleno invisible del OMR, que es donde faltan notas.
+  - Nuevas ediciones: octava (Ctrl+↑↓), grado (Alt+Mayús+↑↓), enarmonía (J), ligaduras, quitar con su tiempo (Ctrl+Supr).
+  - Barra de herramientas como la de MuseScore, con iconos SVG, y botones Do…Si para el móvil.
+  - Arreglo: los silencios invisibles descolocaban el emparejamiento nota↔dibujo.
+  - Comprobado con Verovio en Node sobre tres conversiones reales: emparejamiento exacto en el piano de dos pentagramas antes y después de escribir; en Cumbias, al escribir sobre el relleno los avisos bajan de 18 a 7.
+  - Prueba en navegador sin cabeza del recorrido completo (escribir, acorde, insertar, deshacer), sin errores.
+  - Pruebas: 119 con Jest.
+  - Siguiente: probarlo en el móvil; exportar (MusicXML/MIDI/PDF), o el conjunto de prueba y las métricas (semana B, con retraso).

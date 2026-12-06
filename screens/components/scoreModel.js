@@ -32,6 +32,7 @@ export const NOTE_TYPES = {
   eighth: 1 / 2,
   "16th": 1 / 4,
   "32nd": 1 / 8,
+  "64th": 1 / 16,
 };
 const TYPE_NAMES = {
   whole: "redonda",
@@ -116,27 +117,42 @@ export const scoreMeasures = (xmlDoc) => [
   ...xmlDoc.querySelector("part").querySelectorAll(":scope > measure"),
 ];
 
+/**
+ * Notas que dibuja Verovio en un compás, agrupadas por voz (en orden de voz),
+ * para emparejarlas con el dibujo. Los silencios invisibles no se dibujan como
+ * notas (Verovio los convierte en espacios vacíos), así que no se cuentan.
+ */
+export function drawnNotesByVoice(measure) {
+  const byVoice = {};
+  for (const note of measure.querySelectorAll(":scope > note")) {
+    if (!isHiddenRest(note)) (byVoice[voiceOf(note)] ||= []).push(note);
+  }
+  return Object.keys(byVoice)
+    .sort((a, b) => Number(a) - Number(b) || a.localeCompare(b))
+    .map((voice) => byVoice[voice]);
+}
+
 // ---------------------------------------------------------------- utilidades
 
 /** Hijo directo `tag` de `el`, o null. */
-const child = (el, tag) => [...el.children].find((c) => c.tagName === tag) || null;
+export const child = (el, tag) => [...el.children].find((c) => c.tagName === tag) || null;
 
 /** Inserta `el` en `noteEl` en la posición que le toca según el esquema. */
-function insertInOrder(noteEl, el) {
+export function insertInOrder(noteEl, el) {
   const index = NOTE_CHILD_ORDER.indexOf(el.tagName);
   const before = [...noteEl.children].find((c) => NOTE_CHILD_ORDER.indexOf(c.tagName) > index);
   noteEl.insertBefore(el, before || null);
 }
 
 /** Crea `<tag>text</tag>` en el documento de `ref`. */
-function element(ref, tag, text) {
+export function element(ref, tag, text) {
   const el = ref.ownerDocument.createElement(tag);
   if (text != null) el.textContent = String(text);
   return el;
 }
 
 /** Valor vigente en `measure` de un dato de <attributes> (divisiones, armadura…), o null. */
-function attributeAt(measure, selector) {
+export function attributeAt(measure, selector) {
   let value = null;
   for (const m of measure.parentNode.children) {
     if (m.tagName !== "measure") continue;
@@ -148,7 +164,7 @@ function attributeAt(measure, selector) {
 }
 
 /** Notas de un acorde: la principal y las que llevan <chord/> detrás. */
-function chordGroup(noteEl) {
+export function chordGroup(noteEl) {
   let head = noteEl;
   while (child(head, "chord")) head = head.previousElementSibling;
   const group = [head];
@@ -160,7 +176,7 @@ function chordGroup(noteEl) {
 }
 
 /** Altura MIDI de una nota (null si es un silencio). */
-function midiOf(noteEl) {
+export function midiOf(noteEl) {
   const pitch = child(noteEl, "pitch");
   if (!pitch) return null;
   return (
@@ -171,14 +187,40 @@ function midiOf(noteEl) {
 }
 
 /** Alteración que da la armadura (`fifths`) a un nombre de nota. */
-function keyAlter(step, fifths) {
+export function keyAlter(step, fifths) {
   if (fifths > 0) return "FCGDAEB".indexOf(step) < fifths ? 1 : 0;
   if (fifths < 0) return "BEADGCF".indexOf(step) < -fifths ? -1 : 0;
   return 0;
 }
 
+/** Altura MIDI de un nombre de nota con alteración y octava. */
+export const midiOfPitch = (step, alter, octave) => (octave + 1) * 12 + SEMITONES[step] + alter;
+
+/** Octava en la que `step` + `alter` queda más cerca de la altura MIDI `reference`. */
+export const nearestOctave = (step, alter, reference) =>
+  Math.round((reference - SEMITONES[step] - alter) / 12) - 1;
+
+/** Armadura vigente en el compás (número de alteraciones: + sostenidos, − bemoles). */
+export const fifthsAt = (measure) => Number(attributeAt(measure, "key fifths")) || 0;
+
+/** Voz de una nota (o de un <forward>) según su <voice>; "1" si no la indica. */
+export const voiceOf = (el) => child(el, "voice")?.textContent || "1";
+
+/** Silencio invisible: relleno que pone el OMR (Verovio no lo dibuja). */
+export const isHiddenRest = (el) =>
+  el.tagName === "note" && el.getAttribute("print-object") === "no" && !!child(el, "rest");
+
+/** Escribe en <pitch> el nombre, la alteración y la octava (sustituye lo que hubiera). */
+export function writePitch(pitch, step, alter, octave) {
+  pitch.replaceChildren(
+    element(pitch, "step", step),
+    ...(alter ? [element(pitch, "alter", alter)] : []),
+    element(pitch, "octave", octave)
+  );
+}
+
 /** Siguiente id interno libre. */
-function nextNoteId(xmlDoc) {
+export function nextNoteId(xmlDoc) {
   let max = -1;
   xmlDoc.querySelectorAll(`note[id^='${NOTE_ID_PREFIX}']`).forEach((n) => {
     max = Math.max(max, Number(n.getAttribute("id").slice(NOTE_ID_PREFIX.length)) || 0);
@@ -193,7 +235,7 @@ function nextNoteId(xmlDoc) {
  * la llevan.
  */
 export function refreshAccidentals(measure) {
-  const fifths = Number(attributeAt(measure, "key fifths")) || 0;
+  const fifths = fifthsAt(measure);
   const state = {};
   for (const noteEl of measure.querySelectorAll(":scope > note")) {
     const pitch = child(noteEl, "pitch");
@@ -265,7 +307,7 @@ export function repairBeams(measure) {
 }
 
 /** Multiplica las divisiones de la parte (y todas sus duraciones) por `factor`. */
-function rescaleDivisions(part, factor) {
+export function rescaleDivisions(part, factor) {
   part
     .querySelectorAll("divisions, note > duration, backup > duration, forward > duration")
     .forEach((el) => {
@@ -274,14 +316,14 @@ function rescaleDivisions(part, factor) {
 }
 
 /** Factor (potencia de 2) por el que hay que multiplicar las divisiones para poder escribir `quarters`. */
-function divisionsFactor(measure, quarters) {
+export function divisionsFactor(measure, quarters) {
   const divisions = Number(attributeAt(measure, "divisions")) || 1;
   let factor = 1;
   while (!Number.isInteger(quarters * divisions * factor) && factor < 1024) factor *= 2;
   return factor;
 }
 
-const dottedQuarters = (type, dots) => NOTE_TYPES[type] * (2 - 1 / 2 ** dots);
+export const dottedQuarters = (type, dots) => NOTE_TYPES[type] * (2 - 1 / 2 ** dots);
 
 // ---------------------------------------------------------------- ediciones
 
@@ -330,42 +372,6 @@ export function setAlter(noteEl, alter) {
     alterEl?.remove();
   }
   refreshAccidentals(noteEl.closest("measure"));
-  return true;
-}
-
-/**
- * Pone el nombre de nota `step` ("A"–"G") en la octava más cercana a la nota
- * anterior (o a la propia), con la alteración de la armadura. Si era un
- * silencio, pasa a ser una nota. Sin `step`, usa el nombre de la nota anterior.
- */
-export function setStep(noteEl, step = null) {
-  const measure = noteEl.closest("measure");
-  const notes = [...noteEl.ownerDocument.querySelectorAll("note")];
-  const previous = notes
-    .slice(0, notes.indexOf(noteEl))
-    .reverse()
-    .find((n) => child(n, "pitch"));
-  // Sin nombre: el de la nota anterior (para convertir un silencio en nota).
-  step ??= previous ? child(child(previous, "pitch"), "step").textContent : "B";
-  if (!(step in SEMITONES)) return false;
-  const reference = midiOf(noteEl) ?? (previous ? midiOf(previous) : 71); // Si4 por defecto
-  const alter = keyAlter(step, Number(attributeAt(measure, "key fifths")) || 0);
-  // Octava cuya altura queda más cerca de la referencia.
-  const base = SEMITONES[step] + alter;
-  const octave = Math.round((reference - base) / 12) - 1;
-
-  let pitch = child(noteEl, "pitch");
-  if (!pitch) {
-    child(noteEl, "rest")?.remove();
-    pitch = element(noteEl, "pitch");
-    insertInOrder(noteEl, pitch);
-  }
-  pitch.replaceChildren(
-    element(noteEl, "step", step),
-    ...(alter ? [element(noteEl, "alter", alter)] : []),
-    element(noteEl, "octave", octave)
-  );
-  refreshAccidentals(measure);
   return true;
 }
 
@@ -421,9 +427,10 @@ export function setDuration(noteEl, type, dots = 0) {
 }
 
 /**
- * Borra una nota: una nota pasa a ser un silencio de la misma duración (el
- * compás sigue completo), un silencio se quita, y una nota de un acorde se quita
- * del acorde. Devuelve el id de la nota que conviene seleccionar después.
+ * Borra una nota, como Supr en MuseScore: una nota pasa a ser un silencio de la
+ * misma duración (el compás sigue completo) y una nota de un acorde se quita del
+ * acorde. Un silencio no se borra (devuelve false): para quitarlo con su tiempo,
+ * `removeWithTime`. Devuelve el id de la nota que conviene seleccionar después.
  */
 export function deleteNote(noteEl) {
   const measure = noteEl.closest("measure");
@@ -455,32 +462,51 @@ export function deleteNote(noteEl) {
     }
     insertInOrder(noteEl, element(noteEl, "rest"));
   } else {
-    const neighbour =
-      noteEl.nextElementSibling?.tagName === "note"
-        ? noteEl.nextElementSibling
-        : noteEl.previousElementSibling?.tagName === "note"
-          ? noteEl.previousElementSibling
-          : null;
-    selectId = neighbour?.getAttribute("id") ?? null;
-    noteEl.remove();
+    return false;
   }
   repairBeams(measure);
   refreshAccidentals(measure);
   return selectId;
 }
 
-/** Inserta detrás (del acorde) de `noteEl` una copia suya sin ligaduras ni barras. Devuelve la nota nueva. */
-export function insertNoteAfter(noteEl) {
+/**
+ * Si justo después de los elementos de la voz que acaban en `lastEl` hay un
+ * <backup> (vuelta atrás para escribir otra voz), le suma `delta` divisiones: al
+ * alargar o acortar una voz, las demás tienen que seguir empezando en su sitio.
+ */
+export function adjustFollowingBackup(lastEl, delta) {
+  const voice = voiceOf(lastEl);
+  let next = lastEl.nextElementSibling;
+  while (next?.tagName === "note" && voiceOf(next) === voice) next = next.nextElementSibling;
+  const duration = next?.tagName === "backup" ? child(next, "duration") : null;
+  if (!duration) return;
+  const value = Number(duration.textContent) + delta;
+  if (value > 0) duration.textContent = String(value);
+  else next.remove();
+}
+
+/**
+ * Quita una nota o un silencio con su tiempo (Ctrl+Supr en MuseScore): el acorde
+ * entero desaparece y lo que venía detrás se adelanta. Devuelve el id de la nota
+ * que conviene seleccionar después (la siguiente de la voz o la anterior).
+ */
+export function removeWithTime(noteEl) {
+  const measure = noteEl.closest("measure");
   const group = chordGroup(noteEl);
-  const copy = group[0].cloneNode(true);
-  for (const tag of ["chord", "beam", "tie", "notations", "lyric", "accidental"]) {
-    copy.querySelectorAll(`:scope > ${tag}`).forEach((el) => el.remove());
+  const voice = voiceOf(group[0]);
+  const duration = Number(child(group[0], "duration")?.textContent || 0);
+  const sameVoice = (el) => el?.tagName === "note" && !child(el, "chord") && voiceOf(el) === voice;
+  let neighbour = group.at(-1).nextElementSibling;
+  while (neighbour && !sameVoice(neighbour)) neighbour = neighbour.nextElementSibling;
+  if (!neighbour) {
+    neighbour = group[0].previousElementSibling;
+    while (neighbour && !sameVoice(neighbour)) neighbour = neighbour.previousElementSibling;
   }
-  child(copy, "rest")?.removeAttribute("measure");
-  copy.setAttribute("id", nextNoteId(noteEl.ownerDocument));
-  group.at(-1).after(copy);
-  refreshAccidentals(noteEl.closest("measure"));
-  return copy;
+  adjustFollowingBackup(group.at(-1), -duration);
+  group.forEach((n) => n.remove());
+  repairBeams(measure);
+  refreshAccidentals(measure);
+  return neighbour?.getAttribute("id") ?? null;
 }
 
 /** Nota anterior (`-1`) o siguiente (`1`) a `noteEl`, sin contar las de acorde. */
@@ -491,6 +517,138 @@ export function adjacentNote(noteEl, direction) {
   return notes[notes.indexOf(noteEl) + direction] || null;
 }
 
+/** Nota del acorde de `noteEl` justo por encima (`1`) o por debajo (`-1`), o null. */
+export function chordNeighbour(noteEl, direction) {
+  const sorted = chordGroup(noteEl)
+    .filter((n) => child(n, "pitch"))
+    .sort((a, b) => midiOf(a) - midiOf(b));
+  const index = sorted.indexOf(noteEl);
+  return index < 0 ? null : sorted[index + direction] || null;
+}
+
+const STEPS = "CDEFGAB";
+
+/**
+ * Sube o baja `delta` grados de la escala (Alt+Mayús+↑↓ en MuseScore): cambia el
+ * nombre de la nota y le pone la alteración de la armadura.
+ */
+export function stepDiatonic(noteEl, delta) {
+  const pitch = child(noteEl, "pitch");
+  if (!pitch || !delta) return false;
+  const index = STEPS.indexOf(child(pitch, "step").textContent) + delta;
+  const step = STEPS[((index % 7) + 7) % 7];
+  const octave = Number(child(pitch, "octave").textContent) + Math.floor(index / 7);
+  const measure = noteEl.closest("measure");
+  writePitch(pitch, step, keyAlter(step, fifthsAt(measure)), octave);
+  refreshAccidentals(measure);
+  return true;
+}
+
+/**
+ * Cambia la nota por su enarmónica (J en MuseScore): Do♯ ↔ Re♭, Mi ↔ Fa♭…
+ * Se prueba el nombre de arriba y el de abajo y se prefiere el que lleve como
+ * mucho una alteración. Devuelve false si es un silencio.
+ */
+export function respellNote(noteEl) {
+  const pitch = child(noteEl, "pitch");
+  if (!pitch) return false;
+  const midi = midiOf(noteEl);
+  const index = STEPS.indexOf(child(pitch, "step").textContent);
+  const candidates = [1, -1].map((delta) => {
+    const i = index + delta;
+    const step = STEPS[((i % 7) + 7) % 7];
+    const octave = Number(child(pitch, "octave").textContent) + Math.floor(i / 7);
+    return { step, octave, alter: midi - midiOfPitch(step, 0, octave) };
+  });
+  const best =
+    candidates.find((c) => Math.abs(c.alter) <= 1) ||
+    candidates.find((c) => Math.abs(c.alter) <= 2);
+  if (!best) return false;
+  writePitch(pitch, best.step, best.alter, best.octave);
+  refreshAccidentals(noteEl.closest("measure"));
+  return true;
+}
+
+/** Alteración que le da la armadura a la nota (para quitarle una alteración puesta a mano). */
+export function keyAlterOf(noteEl) {
+  const step = noteEl.querySelector("pitch > step")?.textContent;
+  return step ? keyAlter(step, fifthsAt(noteEl.closest("measure"))) : 0;
+}
+
+// ---------------------------------------------------------------- ligaduras
+
+/** Principal del siguiente acorde (o silencio) de la misma voz, aunque esté en el compás siguiente. */
+function nextInVoice(noteEl) {
+  const head = chordGroup(noteEl)[0];
+  const voice = voiceOf(head);
+  const isEvent = (el) =>
+    el.tagName === "note" && !child(el, "chord") && !child(el, "grace") && voiceOf(el) === voice;
+  for (let el = head.nextElementSibling; el; el = el.nextElementSibling) {
+    if (isEvent(el)) return el;
+  }
+  const measures = measuresOf(head.closest("part"));
+  const next = measures[measures.indexOf(head.closest("measure")) + 1];
+  return next ? [...next.children].find(isEvent) || null : null;
+}
+
+/** Nota del acorde siguiente con la misma altura que `noteEl` (a la que se puede ligar), o null. */
+export function tieTarget(noteEl) {
+  const midi = midiOf(noteEl);
+  const next = midi == null ? null : nextInVoice(noteEl);
+  return next ? chordGroup(next).find((n) => midiOf(n) === midi) || null : null;
+}
+
+/** La nota empieza una ligadura. */
+export const hasTieStart = (noteEl) => !!noteEl.querySelector(':scope > tie[type="start"]');
+
+/** Pone (o quita, con `on = false`) la marca de ligadura `type` ("start"/"stop") en una nota. */
+function markTie(noteEl, type, on) {
+  noteEl.querySelectorAll(`:scope > tie[type="${type}"]`).forEach((el) => el.remove());
+  const notations = child(noteEl, "notations");
+  notations?.querySelectorAll(`:scope > tied[type="${type}"]`).forEach((el) => el.remove());
+  if (on) {
+    const tie = element(noteEl, "tie");
+    tie.setAttribute("type", type);
+    insertInOrder(noteEl, tie);
+    let target = notations;
+    if (!target) {
+      target = element(noteEl, "notations");
+      insertInOrder(noteEl, target);
+    }
+    const tied = element(noteEl, "tied");
+    tied.setAttribute("type", type);
+    target.appendChild(tied);
+  } else if (notations && !notations.children.length) {
+    notations.remove();
+  }
+}
+
+/** Liga `from` con `to` (la siguiente nota de la misma altura). */
+export function addTie(from, to) {
+  markTie(from, "start", true);
+  markTie(to, "stop", true);
+  refreshAccidentals(to.closest("measure"));
+}
+
+/**
+ * Pone o quita la ligadura de una nota con la siguiente de la misma altura (T en
+ * MuseScore). Puede tocar el compás siguiente. Devuelve false si no hay con qué ligar.
+ */
+export function toggleTie(noteEl) {
+  const target = tieTarget(noteEl);
+  if (hasTieStart(noteEl)) {
+    markTie(noteEl, "start", false);
+    if (target) {
+      markTie(target, "stop", false);
+      refreshAccidentals(target.closest("measure"));
+    }
+    return true;
+  }
+  if (!target) return false;
+  addTie(noteEl, target);
+  return true;
+}
+
 /** Texto corto de una <note>: compás, altura y figura (p. ej. "compás 3 · F♯4 · negra"). */
 export function describeNote(noteEl) {
   const measure = noteEl.closest("measure")?.getAttribute("number");
@@ -498,7 +656,9 @@ export function describeNote(noteEl) {
   const accidental = { 1: "♯", "-1": "♭" }[pitch?.querySelector("alter")?.textContent] || "";
   const name = pitch
     ? `${pitch.querySelector("step").textContent}${accidental}${pitch.querySelector("octave").textContent}`
-    : "silencio";
+    : isHiddenRest(noteEl)
+      ? "relleno invisible del OMR"
+      : "silencio";
   const type = noteEl.querySelector("type")?.textContent;
   const dots = noteEl.querySelectorAll(":scope > dot").length;
   const figure = `${TYPE_NAMES[type] || type || ""}${dots ? " con puntillo" : ""}`;
@@ -526,7 +686,7 @@ export function setTime(timeEl, value) {
 // ---------------------------------------------------------------- compases
 
 /** Compases de una parte, en orden. */
-const measuresOf = (part) => [...part.querySelectorAll(":scope > measure")];
+export const measuresOf = (part) => [...part.querySelectorAll(":scope > measure")];
 
 /** Indicación de compás vigente en `measure` (`{ beats, beatType }`), o null. */
 export function timeAt(measure) {
@@ -566,11 +726,7 @@ export function measureLength(measure) {
  */
 function paddingElements(measure) {
   if (measure.querySelector(":scope > backup")) return [];
-  return [...measure.children].filter(
-    (el) =>
-      el.tagName === "forward" ||
-      (el.tagName === "note" && el.getAttribute("print-object") === "no" && child(el, "rest"))
-  );
+  return [...measure.children].filter((el) => el.tagName === "forward" || isHiddenRest(el));
 }
 
 /** Duración del relleno de un compás, en divisiones. */
@@ -582,7 +738,7 @@ export function measurePadding(measure) {
 }
 
 /** Número con hasta dos decimales y coma decimal ("2,5"). */
-const formatNumber = (value) => String(Math.round(value * 100) / 100).replace(".", ",");
+export const formatNumber = (value) => String(Math.round(value * 100) / 100).replace(".", ",");
 
 /**
  * Comprueba la duración de cada compás frente a su indicación de compás.

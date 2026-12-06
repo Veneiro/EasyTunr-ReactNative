@@ -109,7 +109,7 @@
   Al deshacer una de estas ediciones se restaura el compás o la parte, y los nodos de dentro se sustituyen: las referencias guardadas en otros comandos dejarían de valer.
 - **Decisión:** cada comando guarda la posición del elemento en el documento (índices desde la raíz) y lo busca cada vez que se ejecuta o se deshace. El ámbito del comando es el compás de la nota editada, o la parte cuando cambian las divisiones.
 - **Motivo:** como el historial es lineal, al deshacer o rehacer un comando el documento está exactamente como cuando se creó, así que la posición es válida. Además es más barato que guardar la partitura entera en cada paso. Lo comprueba una prueba que mezcla ediciones de nota, compás y parte y deshace y rehace todo.
-- **Consecuencia:** borrar una nota la convierte en silencio (como en MuseScore) para no descuadrar el compás. Quitar tiempo de verdad se hace borrando el silencio.
+- **Consecuencia:** borrar una nota la convierte en silencio (como en MuseScore) para no descuadrar el compás. Quitar tiempo de verdad se hace con Ctrl+Supr (D12).
 
 ## D11 · Duración de los compases y relleno del OMR
 - **Fecha:** 6 dic 2026 · **Estado:** implementada ([E3](experimentos.md#e3)).
@@ -126,3 +126,38 @@
   - Unir compases conserva los números de compás (hay huecos) para que la confianza del motor siga cuadrando.
   - El comando de unir guarda la partitura entera, porque toca todas las partes.
   - Si un compás ya dura lo que debe, su barra dudosa deja de avisarse: lo más probable es que fuera buena o que ya se haya corregido.
+
+## D12 · Editor que funciona como MuseScore
+- **Fecha:** 6 dic 2026 · **Estado:** implementada.
+- **Contexto:**
+  - El editor tenía atajos propios, parecidos a los de MuseScore pero no iguales (Mayús+↑ para la octava, J para unir compases, I para insertar).
+  - Quien corrige partituras casi siempre conoce MuseScore. Obligarle a aprender otro manejo para unos retoques es justo lo que hay que evitar en un editor de corrección.
+  - Se planteó usar como base el editor de Aria (https://github.com/hdi200/aria), que se basa en MuseScore.
+- **Alternativas descartadas:**
+  - **Integrar Aria o el motor de MuseScore:**
+    - Aria es una app nativa (SwiftUI) sobre el motor C++/Qt 6 de MuseScore, sin versión web; el editor tiene que ser el mismo componente web en móvil y PC (D1).
+    - Compilar ese motor a WebAssembly es un proyecto en sí mismo: webmscore lo hace solo para dibujar y exportar, sin edición.
+    - Las dos son GPL v3, que obligaría a publicar la app con esa licencia.
+    - Se perderían el modelo propio sobre el MusicXML y sus pruebas (D10, D11).
+  - **Mantener los atajos propios:** más fáciles de implementar, pero obligan a aprender otro manejo.
+- **Decisión:** se conserva el motor propio (DOM del MusicXML + Verovio) y se copia de MuseScore 4 la forma de trabajar:
+  - **Atajos por defecto**, sacados del manual oficial (handbook.musescore.org):
+    - **Modo y notas:** N y Esc para el modo escritura; A–G nota; Mayús+A–G añadir al acorde; Alt+2–9 intervalo; 0 silencio.
+    - **Figura:** 1–7 (semifusa a redonda); «.» puntillo; Mayús+W/Q alargar o acortar.
+    - **Alteraciones y ligadura:** `-` `=` `+` alteraciones; T ligadura; J enarmonía.
+    - **Altura:** ↑↓ semitono; Ctrl+↑↓ octava; Alt+Mayús+↑↓ grado de la escala; Alt+↑↓ nota del acorde.
+    - **Navegación:** ←→ elemento; Ctrl+←→ compás.
+    - **Borrar y deshacer:** Supr (la nota pasa a silencio; un silencio no se borra); Ctrl+Supr (quita con su tiempo); Ctrl+I modo inserción; Ctrl+Z y Ctrl+Mayús+Z.
+  - **Modo escritura de notas:** un cursor en un punto del tiempo de una voz. La nota se escribe con la figura elegida y sobrescribe lo que haya, deja en silencios lo que sobra del último elemento pisado y avanza el cursor. La octava es la más cercana a la nota anterior.
+  - **Barra de herramientas:** en el orden de la de MuseScore (lápiz, figuras, puntillo, silencio, alteraciones, ligadura), con iconos en SVG porque los símbolos musicales de Unicode no salen en todas las fuentes de Android.
+  - **Comprobaciones propias de un OMR** (confianza, duración, relleno, unir compases, imagen original), que MuseScore no tiene, encima de todo eso.
+- **Diferencias deliberadas con MuseScore**, pensadas para corregir un OMR:
+  - Cambiar la figura de una nota ya escrita (modo normal) no pisa ni rellena las notas de al lado. Si el OMR leyó mal una figura, el resto del compás suele estar bien, y la comprobación de duración (D11) dice si ya cuadra.
+  - Una nota que no cabe en el compás se rechaza con un aviso, en vez de partirse con una ligadura hacia el siguiente.
+  - El relleno invisible del OMR se sobrescribe como un silencio, y lo que sobra sigue siendo relleno: escribir ahí es justo como se añaden las notas que el OMR no leyó.
+  - Sin tresillos ni selección de rangos por ahora.
+- **Consecuencias:**
+  - La traducción de teclas a acciones está en un módulo sin interfaz (`editorKeys.js`), con una prueba que recoge la tabla de atajos.
+  - El modo escritura está en `scoreInput.js`, separado del dibujo y probado con Jest.
+  - Al alargar o acortar una voz se ajusta el `<backup>` que la sigue, para que las demás voces sigan empezando en su sitio.
+  - En el móvil, sin teclado, el modo escritura muestra botones de nota (Do…Si) y de modo inserción.

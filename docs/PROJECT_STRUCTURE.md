@@ -17,6 +17,9 @@ EasyTunr-ReactNative/
 │   └── components/             # Componentes compartidos (AppHeader, AuthImage…) y el editor:
 │       ├── ScoreView.dom.js    #   editor (componente web; DOM component en nativo): dibujo y gestos
 │       ├── scoreModel.js       #   operaciones sobre el DOM del MusicXML (el modelo del editor)
+│       ├── scoreInput.js       #   modo escritura de notas con cursor (como en MuseScore)
+│       ├── editorKeys.js       #   atajos de teclado de MuseScore → acciones del editor
+│       ├── editorIcons.js      #   iconos SVG de la barra (figuras, silencio, ligadura)
 │       ├── editHistory.js      #   deshacer/rehacer (patrón Command)
 │       ├── scoreConfidence.js  #   compases dudosos a partir de la confianza del OMR
 │       ├── PageImageView.js    #   imagen original con zoom al compás seleccionado
