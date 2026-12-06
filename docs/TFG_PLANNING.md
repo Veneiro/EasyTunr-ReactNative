@@ -66,6 +66,7 @@
 | D8 | Motor OMR | Motor intercambiable detrás de `omr/` (patrón Strategy): **Clarity-OMR** y **copisteria** (KobiMusic, Python, Apache-2.0, modelos copista-2m/28m). Se elige el motor por defecto según la comparativa con el conjunto de prueba. | ✅ implementado (6 dic): copisteria 2m por defecto; se revisa con la comparativa de la semana H |
 | D9 | Confianza del OMR en el editor | Script propio que ejecuta copisteria y exporta el compás de cada símbolo (`confidence.json`); el editor sombrea los compases dudosos y pide el compás si el motor lo ha deducido | ✅ implementado (6 dic) |
 | D10 | Comandos de edición | Cada comando localiza su elemento por posición en el documento (no por referencia) y guarda el compás o la parte, según lo que toque la edición | ✅ implementado (6 dic) |
+| D11 | Duración de los compases | Avisar de los compases que no cuadran y de los que solo cuadran con el relleno invisible del OMR; «unir compás» quita la barra y el relleno | ✅ implementado (6 dic) |
 
 ---
 
@@ -219,3 +220,10 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
   - **Deshacer:** los comandos localizan su elemento por posición en el documento, así que se puede deshacer aunque otra edición haya restaurado el compás o la parte entera.
   - **Pruebas:** 47 con Jest, y una prueba aparte con Verovio en Node que dibuja la partitura de Cumbias editada sin errores.
   - **Siguiente:** avisar de los compases cuya duración no cuadra (RF-38) y unir compases partidos por barras falsas.
+- **2026-12-06** · Compases que no cuadran (RF-38) y unir compases:
+  - Cada compás se compara con su indicación de compás, siguiendo las voces con `backup`/`forward`.
+  - Se avisa también de los que solo cuadran gracias al relleno invisible que pone copisteria. En Cumbias son 17 compases, entre ellos todos los de barras falsas (D11).
+  - «Unir compás» (J) junta un compás con el siguiente en todas las partes y quita la barra y el relleno. Tras unir 21+22+23, se ve que aún falta media parte.
+  - Los avisos se sombrean en rojo (duración), naranja (barra dudosa) o amarillo (símbolos), y se recalculan en cada edición.
+  - Pruebas: 63 con Jest; Verovio dibuja Cumbias unida sin errores y con el mismo número de compases.
+  - Siguiente: exportar (MusicXML/MIDI/PDF, compartir en móvil), o empezar el conjunto de prueba y el script de métricas (semana B, que va con retraso).

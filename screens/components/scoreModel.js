@@ -522,3 +522,131 @@ export function setTime(timeEl, value) {
   timeEl.querySelector("beat-type").textContent = beatType;
   timeEl.removeAttribute("print-object");
 }
+
+// ---------------------------------------------------------------- compases
+
+/** Compases de una parte, en orden. */
+const measuresOf = (part) => [...part.querySelectorAll(":scope > measure")];
+
+/** Indicación de compás vigente en `measure` (`{ beats, beatType }`), o null. */
+export function timeAt(measure) {
+  const beats = Number(attributeAt(measure, "time beats"));
+  const beatType = Number(attributeAt(measure, "time beat-type"));
+  return beats && beatType ? { beats, beatType } : null;
+}
+
+/**
+ * Duración de un compás en divisiones: hasta donde llega la voz más larga
+ * (se siguen <backup> y <forward>; las notas de acorde y de adorno no avanzan).
+ * Devuelve null si el compás es un silencio de compás entero (dura lo que haga falta).
+ */
+export function measureLength(measure) {
+  let position = 0;
+  let longest = 0;
+  for (const el of measure.children) {
+    const duration = Number(child(el, "duration")?.textContent || 0);
+    if (el.tagName === "note") {
+      if (child(el, "rest")?.getAttribute("measure") === "yes") return null;
+      if (child(el, "grace") || child(el, "chord")) continue;
+      position += duration;
+    } else if (el.tagName === "backup") {
+      position -= duration;
+    } else if (el.tagName === "forward") {
+      position += duration;
+    }
+    longest = Math.max(longest, position);
+  }
+  return longest;
+}
+
+/**
+ * Relleno de un compás: <forward> y silencios invisibles, que el OMR pone donde
+ * no ha sabido leer nada para que el compás dure lo que pide la indicación.
+ * Solo se cuenta en compases de una voz (con varias, <forward> es normal).
+ */
+function paddingElements(measure) {
+  if (measure.querySelector(":scope > backup")) return [];
+  return [...measure.children].filter(
+    (el) =>
+      el.tagName === "forward" ||
+      (el.tagName === "note" && el.getAttribute("print-object") === "no" && child(el, "rest"))
+  );
+}
+
+/** Duración del relleno de un compás, en divisiones. */
+export function measurePadding(measure) {
+  return paddingElements(measure).reduce(
+    (total, el) => total + Number(child(el, "duration")?.textContent || 0),
+    0
+  );
+}
+
+/** Número con hasta dos decimales y coma decimal ("2,5"). */
+const formatNumber = (value) => String(Math.round(value * 100) / 100).replace(".", ",");
+
+/**
+ * Comprueba la duración de cada compás frente a su indicación de compás.
+ * Devuelve `Map<número, { ok, reason }>` con los compases que se han podido
+ * comprobar. Un primer compás más corto (anacrusa) o un último más corto se
+ * dan por buenos. Un compás que cuadra gracias al relleno invisible del OMR
+ * tampoco está bien: seguramente faltan notas.
+ */
+export function measureLengthChecks(xmlDoc) {
+  const checks = new Map();
+  for (const part of xmlDoc.querySelectorAll("part")) {
+    const measures = measuresOf(part);
+    measures.forEach((measure, index) => {
+      const number = measure.getAttribute("number");
+      const time = timeAt(measure);
+      const length = measureLength(measure);
+      if (!time || length === null || measure.getAttribute("implicit") === "yes") return;
+      const beatUnits = (Number(attributeAt(measure, "divisions")) * 4) / time.beatType;
+      const diff = length - time.beats * beatUnits;
+      const shortEdge = diff < 0 && (index === 0 || index === measures.length - 1);
+      const padding = measurePadding(measure);
+      const previous = checks.get(number);
+      if ((diff === 0 || shortEdge) && padding === 0) {
+        if (!previous) checks.set(number, { ok: true, reason: null });
+        return;
+      }
+      const reason =
+        diff === 0 || shortEdge
+          ? `Puede que falten notas: el motor ha rellenado ${formatNumber(padding / beatUnits)} ` +
+            `de ${time.beats} partes con un silencio invisible.`
+          : `La duración no cuadra: tiene ${formatNumber(length / beatUnits)} de ${time.beats} partes ` +
+            `(${diff > 0 ? "sobra" : "falta"} ${formatNumber(Math.abs(diff) / beatUnits)}).`;
+      checks.set(number, { ok: false, reason });
+    });
+  }
+  return checks;
+}
+
+/**
+ * Une un compás con el siguiente (en todas las partes): pasa al primero todo
+ * el contenido del segundo, quita la barra que los separaba y borra el segundo.
+ * Sirve para arreglar los compases que el OMR parte con una barra falsa. El
+ * relleno invisible de los dos (ver measurePadding) se quita: ya no tiene
+ * sentido, y así la comprobación de duración dice si falta algo. Los números
+ * de compás se conservan (la confianza del OMR se refiere a ellos).
+ * Devuelve false si no hay compás siguiente.
+ */
+export function mergeMeasureWithNext(measure) {
+  const index = measuresOf(measure.parentNode).indexOf(measure);
+  const parts = [...measure.ownerDocument.querySelectorAll("part")];
+  if (index < 0 || parts.some((part) => !measuresOf(part)[index + 1])) return false;
+  for (const part of parts) {
+    const [first, second] = measuresOf(part).slice(index, index + 2);
+    for (const el of [...paddingElements(first), ...paddingElements(second)]) el.remove();
+    // La barra derecha del primero (la que sobra) y la izquierda del segundo.
+    first
+      .querySelectorAll(':scope > barline:not([location]), :scope > barline[location="right"]')
+      .forEach((barline) => barline.remove());
+    for (const el of [...second.children]) {
+      const leftBarline = el.tagName === "barline" && el.getAttribute("location") === "left";
+      if (!leftBarline && el.tagName !== "print") first.appendChild(el);
+    }
+    second.remove();
+    refreshAccidentals(first);
+  }
+  return true;
+}

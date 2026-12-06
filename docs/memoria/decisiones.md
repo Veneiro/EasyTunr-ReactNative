@@ -110,3 +110,19 @@
 - **Decisión:** cada comando guarda la posición del elemento en el documento (índices desde la raíz) y lo busca cada vez que se ejecuta o se deshace. El ámbito del comando es el compás de la nota editada, o la parte cuando cambian las divisiones.
 - **Motivo:** como el historial es lineal, al deshacer o rehacer un comando el documento está exactamente como cuando se creó, así que la posición es válida. Además es más barato que guardar la partitura entera en cada paso. Lo comprueba una prueba que mezcla ediciones de nota, compás y parte y deshace y rehace todo.
 - **Consecuencia:** borrar una nota la convierte en silencio (como en MuseScore) para no descuadrar el compás. Quitar tiempo de verdad se hace borrando el silencio.
+
+## D11 · Duración de los compases y relleno del OMR
+- **Fecha:** 6 dic 2026 · **Estado:** implementada ([E3](experimentos.md#e3)).
+- **Contexto:** RF-38 pedía avisar de los compases cuya duración no cuadra. Pero copisteria completa cada compás con un `<forward>` o un silencio invisible donde no ha leído nada, así que casi todos «cuadran», incluidos los partidos por barras falsas.
+- **Decisión:**
+  - Se avisa de los compases que no cuadran (salvo un primero o un último más corto: anacrusa y final).
+  - También de los que solo cuadran gracias a ese relleno: «puede que falten notas».
+  - «Unir con el siguiente» quita la barra y el relleno de los dos compases, para que la comprobación diga lo que falta de verdad.
+  - El relleno solo se cuenta en compases de una voz: con varias, `<forward>` es normal.
+- **Motivo:**
+  - En E3 el relleno marca todos los compases con barras falsas y otros diez con notas probablemente perdidas.
+  - Es independiente del motor: cualquier MusicXML con silencios invisibles o saltos se comprueba igual.
+- **Consecuencias:**
+  - Unir compases conserva los números de compás (hay huecos) para que la confianza del motor siga cuadrando.
+  - El comando de unir guarda la partitura entera, porque toca todas las partes.
+  - Si un compás ya dura lo que debe, su barra dudosa deja de avisarse: lo más probable es que fuera buena o que ya se haya corregido.

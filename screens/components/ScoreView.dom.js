@@ -26,7 +26,7 @@ import createVerovioModule from "verovio/wasm";
 import { VerovioToolkit } from "verovio/esm";
 
 import { EditHistory, editElement } from "./editHistory";
-import { measureDoubts } from "./scoreConfidence";
+import { combineDoubts, measureDoubts } from "./scoreConfidence";
 import {
   adjacentNote,
   deleteNote,
@@ -36,6 +36,8 @@ import {
   findNote,
   firstTime,
   insertNoteAfter,
+  measureLengthChecks,
+  mergeMeasureWithNext,
   parseScore,
   scoreMeasures,
   serializeScore,
@@ -48,7 +50,11 @@ import {
 
 const SCALE = 40;
 const TAP_RADIUS_PX = 24;
-const DOUBT_COLORS = { bar: "rgba(255, 140, 0, 0.28)", symbols: "rgba(255, 210, 0, 0.25)" };
+const DOUBT_COLORS = {
+  length: "rgba(230, 57, 70, 0.22)",
+  bar: "rgba(255, 140, 0, 0.28)",
+  symbols: "rgba(255, 210, 0, 0.25)",
+};
 // Indicaciones de compás más habituales, para corregir la que deduce el motor.
 const COMMON_TIMES = ["2/4", "3/4", "4/4", "2/2", "3/8", "6/8"];
 // Botones de figura: etiqueta (fracción de redonda) y nombre.
@@ -172,9 +178,15 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
   // En nativo `confidence` llega como un objeto nuevo en cada render (cruza el puente):
   // se compara por contenido para no recalcular ni redibujar sin motivo.
   const confidenceKey = JSON.stringify(confidence ?? null);
-  const doubts = useMemo(() => measureDoubts(JSON.parse(confidenceKey)), [confidenceKey]);
-  const doubtsRef = useRef(doubts);
+  const engineDoubts = useMemo(() => measureDoubts(JSON.parse(confidenceKey)), [confidenceKey]);
+  const engineDoubtsRef = useRef(engineDoubts);
+  // Avisos de cada compás (confianza del motor + duración), recalculados en cada dibujo.
+  const doubtsRef = useRef(new Map());
+  const [doubts, setDoubts] = useState(() => new Map());
   const doubtNumbers = useMemo(() => [...doubts.keys()], [doubts]);
+  // Compás seleccionado (número de MusicXML), para "unir con el siguiente".
+  const selectedMeasureRef = useRef(null);
+  const [selectedMeasure, setSelectedMeasure] = useState(null);
   const nextDoubtRef = useRef(0);
 
   // En nativo, cada vez que el padre vuelve a renderizar, onEvent llega como una
@@ -210,7 +222,13 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
     for (let page = 1; page <= toolkit.getPageCount(); page++) svg += toolkit.renderToSVG(page);
     container.innerHTML = svg;
     const mapped = tagRenderedNotes(container, xmlDocRef.current);
-    markDoubtfulMeasures(container, xmlDocRef.current, doubtsRef.current);
+    const xmlDoc = xmlDocRef.current;
+    doubtsRef.current = combineDoubts(
+      scoreMeasures(xmlDoc).map((measure) => measure.getAttribute("number")),
+      engineDoubtsRef.current,
+      measureLengthChecks(xmlDoc)
+    );
+    markDoubtfulMeasures(container, xmlDoc, doubtsRef.current);
     if (selectedRef.current) {
       container.querySelector(`[data-en="${selectedRef.current}"]`)?.classList.add("sel");
     }
@@ -227,6 +245,7 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
       dirty: history.isDirty,
     });
     setInferredTime(findInferredTime(xmlDocRef.current));
+    setDoubts(doubtsRef.current);
     return result;
   }, [render]);
 
@@ -273,9 +292,9 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
 
   // Si la confianza llega o cambia después del MusicXML, se vuelve a dibujar para sombrear.
   useEffect(() => {
-    doubtsRef.current = doubts;
-    if (toolkitRef.current && xmlDocRef.current) render();
-  }, [doubts, render]);
+    engineDoubtsRef.current = engineDoubts;
+    if (toolkitRef.current && xmlDocRef.current && historyRef.current) afterChange();
+  }, [engineDoubts, afterChange]);
 
   /** Describe la nota seleccionada (si sigue existiendo) con un prefijo opcional. */
   const describeSelection = useCallback((prefix) => {
@@ -305,13 +324,25 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
   }, []);
 
   /** Selecciona la nota `id` (o nada) y la describe. */
+  /** Recuerda el compás seleccionado (y lo comunica para la imagen original). */
+  const selectMeasure = useCallback(
+    (number) => {
+      selectedMeasureRef.current = number ?? null;
+      setSelectedMeasure(number ?? null);
+      if (number != null) report({ type: "measure", number });
+    },
+    [report]
+  );
+
   const select = useCallback(
     (id, prefix) => {
       selectedRef.current = id;
       highlightSelected();
       setSelection(describeSelection(prefix));
+      const note = findNote(xmlDocRef.current, selectedRef.current);
+      if (note) selectMeasure(note.closest("measure")?.getAttribute("number"));
     },
-    [describeSelection, highlightSelected]
+    [describeSelection, highlightSelected, selectMeasure]
   );
 
   /** Aplica una edición a través del historial (así se puede deshacer). */
@@ -392,10 +423,34 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
       containerRef.current
         .querySelector(`[data-en="${selectedRef.current}"]`)
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      report({ type: "measure", number: next.closest("measure")?.getAttribute("number") });
     },
-    [select, report]
+    [select]
   );
+
+  /** Une el compás seleccionado con el siguiente (para quitar una barra falsa del OMR). */
+  const mergeMeasure = useCallback(() => {
+    const number = selectedMeasureRef.current;
+    const measure = scoreMeasures(xmlDocRef.current).find(
+      (m) => m.getAttribute("number") === number
+    );
+    if (!measure) {
+      setSelection("Toca primero un compás.");
+      return;
+    }
+    // Puede tocar todas las partes: el comando guarda la partitura entera.
+    const command = editElement(
+      xmlDocRef.current.documentElement,
+      () => mergeMeasureWithNext(measure),
+      "unir compases"
+    );
+    if (!apply(command)) {
+      setSelection("No hay un compás siguiente con el que unirlo.");
+      return;
+    }
+    highlightSelected();
+    const reasons = doubtsRef.current.get(number)?.reasons.join(" ");
+    setSelection(`Compás ${number} unido con el siguiente.${reasons ? ` ${reasons}` : ""}`);
+  }, [apply, highlightSelected]);
 
   const undo = useCallback(() => {
     const command = historyRef.current?.undo();
@@ -423,6 +478,8 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
         else undo();
       } else if (mod && key === "y") {
         redo();
+      } else if (!mod && key === "j" && selectedMeasureRef.current) {
+        mergeMeasure();
       } else if (mod || !selectedRef.current) {
         handled = false;
       } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
@@ -464,6 +521,7 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
     changeAlter,
     removeNote,
     insertNote,
+    mergeMeasure,
   ]);
 
   /** Explicación de las dudas del compás `number` (o null si no tiene). */
@@ -473,7 +531,7 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
     const el = findTappedNote(containerRef.current, event);
     const measureEl = (el || event.target).closest?.("g.measure");
     const doubt = measureEl ? doubtText(measureEl.dataset.number) : null;
-    if (measureEl?.dataset.number) report({ type: "measure", number: measureEl.dataset.number });
+    if (measureEl?.dataset.number) selectMeasure(measureEl.dataset.number);
     if (!el) {
       if (doubt) setSelection(`Compás ${measureEl.dataset.number}: ${doubt}`);
       return;
@@ -492,7 +550,7 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
       .querySelector(`g.measure[data-number="${number}"]`)
       ?.scrollIntoView({ block: "center", behavior: "smooth" });
     setSelection(`Compás ${number}: ${doubtText(number)}`);
-    report({ type: "measure", number });
+    selectMeasure(number);
   };
 
   /** Confirma (o corrige) el compás que dedujo el motor: queda escrito en la partitura. */
@@ -634,6 +692,15 @@ export default function ScoreView({ musicxml, onEvent, onSave, confidence, prelo
           title="Borrar: una nota pasa a silencio; un silencio se quita (Supr)"
         >
           Borrar
+        </button>
+        <span style={styles.separator} />
+        <button
+          style={{ ...styles.paletteButton, opacity: selectedMeasure ? 1 : 0.4 }}
+          disabled={!selectedMeasure}
+          onClick={mergeMeasure}
+          title="Unir el compás seleccionado con el siguiente: quita una barra que sobra (J)"
+        >
+          Unir compás
         </button>
       </div>
       {inferredTime && (

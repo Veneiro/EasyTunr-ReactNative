@@ -51,7 +51,7 @@
 | RF-35 | Deshacer y rehacer. | ✅ (patrón Command, botones y Ctrl+Z / Ctrl+Y) |
 | RF-36 | Guardar la versión corregida sin perder la salida original del OMR. | ✅ (cada guardado es una versión nueva) |
 | RF-37 | Exportar a MusicXML, MIDI y PDF (en móvil, compartir). | ⏳ |
-| RF-38 | Avisar de compases cuya duración no cuadra con el compás (errores típicos del OMR). | ⏳ |
+| RF-38 | Avisar de compases cuya duración no cuadra con el compás (errores típicos del OMR). | ✅ (también los que solo cuadran con relleno invisible del OMR; D11) y unir compases partidos por una barra falsa |
 | RF-39 | Ver la imagen original junto al editor, con el compás seleccionado resaltado. | ✅ (al lado en web, debajo en móvil; zoom al compás; solo copisteria da las cajas) |
 | RF-40 | Resaltar los símbolos con poca confianza del modelo (copisteria la da por símbolo). | ✅ (por compás, con el motivo al tocarlo; D9) |
 | RF-41 | Reproducir la partitura (MIDI). | 💡 |

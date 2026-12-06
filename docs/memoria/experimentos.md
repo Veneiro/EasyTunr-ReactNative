@@ -115,6 +115,11 @@
 - Cuando el motor no lee el compás, el editor debería pedírselo al usuario en vez de aceptar uno deducido y oculto.
 - **La confianza por símbolo señala los errores:** respalda RF-40 (resaltar lo dudoso en el editor) y una posible regla de limpieza (descartar barras con confianza muy baja), que habría que medir con E4.
 - **Por compás (D9):** con el compás de cada símbolo, salen 13 compases dudosos de 61. Los compases 21–23 y 31–33 son, cada grupo, un único compás real partido por dos barras falsas (p = 0,0003–0,20). Las otras barras dudosas están en los compases 42 y 60. Los demás avisos son notas con p entre 0,51 y 0,75, y la casilla de repetición.
+- **Relleno invisible (D11):**
+  - Ningún compás «no cuadra» en duración, salvo el último (sobra ¼). copisteria completa cada compás hasta el compás que ha supuesto: escribe un `<forward>` o un silencio invisible donde no ha leído nada.
+  - 17 de los 61 compases tienen relleno. Entre ellos están todos los de barras falsas (21–23 y 31–33, con 1–2 partes de relleno) y el 42 (1,75 partes). Los otros diez (6, 14, 17, 19, 25, 34, 40, 43, 48, 59) tienen entre ¼ y ¾ de parte: probablemente notas que no ha leído.
+  - Al unir 21+22+23 y quitar el relleno, el compás resultante tiene 1,5 de 2 partes: se ve que aún falta media parte. El MusicXML unido se dibuja sin errores en Verovio.
+  - El relleno es una señal de error más directa que la confianza: habría que medir con E4 cuántos de esos compases tienen de verdad notas que faltan.
 
 ## Pendientes
 - **E4** · Precisión con el conjunto de prueba (F1 de notas + OMR-NED) por motor (semana B y semana H).
