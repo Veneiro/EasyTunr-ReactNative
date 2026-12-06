@@ -119,7 +119,7 @@
 - [ ] Persistir estado de tareas en Mongo (D4); progreso por página.
 - [ ] PDF multipágina: progreso por página y unir el resultado.
 - [ ] Manejo de errores y mensajes claros al usuario.
-- [ ] **Conjunto de prueba**: 20–40 páginas (fotos reales en distintas condiciones + PDFs limpios) con su partitura de referencia (MuseScore/IMSLP). Guardar en `eval/dataset/` (o fuera del repo si pesa).
+- [ ] **Conjunto de prueba**: 20–40 páginas (fotos reales en distintas condiciones + PDFs limpios) con su partitura de referencia (MuseScore/IMSLP). Guardar en `eval/dataset/` (o fuera del repo si pesa). *(5 páginas de dominio público generadas con referencia exacta; faltan las fotos de las páginas impresas)*
 - [ ] **Script de métricas** `eval/evaluate.py`: compara MusicXML predicho vs referencia → F1 de notas y **OMR-NED** (la métrica de copisteria, para que los números sean comparables). Obtener la **precisión de partida** de cada motor. *(scripts hechos y probados con el motor real; falta el conjunto de prueba para la precisión de partida)*
 - [x] Motor OMR intercambiable en `omr/` (Clarity + copisteria, elegible por configuración) (D8).
 - [ ] Memoria: empezar estado del arte (OMR, formatos MusicXML/MEI, editores, Aria).
@@ -254,3 +254,7 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
   - **Comprobado:** `predict.py` reproduce exactamente la conversión de la app (Cumbias: 240 notas y 61 compases), y las métricas dan 0/1 con páginas idénticas y vacía si falla el motor. 9 pruebas con pytest.
   - Las imágenes y referencias quedan fuera de git (derechos de autor y tamaño).
   - **Siguiente:** que el usuario reúna el conjunto de prueba (20–40 páginas con su referencia, ver `eval/README.md`) para sacar la precisión de partida (E4). Mientras, D4 (estado de las tareas en Mongo) y PDF multipágina.
+- **2026-12-06** · Conjunto de prueba sin transcribir a mano:
+  - **`eval/build_pages.py`** saca cinco páginas de obras de dominio público del corpus de music21 (chelo de Beethoven, violín de Mozart, coral de Bach, Joplin y Clara Schumann al piano). Las maqueta con MuseScore y toma como referencia el MusicXML que exporta el propio MuseScore, así que coincide con lo impreso. Cada página entra ya en PDF limpio.
+  - **`eval/add_photos.py`** da de alta las fotos por su nombre (`<pieza>-<camara|escaner>-<condición>.jpg`).
+  - **Siguiente:** el usuario imprime las cinco páginas y les hace fotos en las cuatro condiciones con la cámara y con el escáner; después, `predict.py` con cada motor y `evaluate.py` (E4).

@@ -132,9 +132,12 @@
 
 **Objetivo:** precisión de partida de cada motor (copisteria 2m y 28m, Clarity), para elegir el motor por defecto (D8) y como base de E5 y E6.
 
-**Entrada:** el conjunto de prueba de `eval/dataset/` (20–40 páginas):
-- PDF/escaneos limpios y fotos reales en distintas condiciones (plana, inclinada, poca luz, curvada; con la cámara y con el escáner de documentos);
-- cada página con su partitura de referencia en MusicXML, de una fuente independiente del OMR.
+**Entrada:** el conjunto de prueba de `eval/dataset/`:
+- **Cinco páginas** de obras de dominio público del corpus de music21: chelo de Beethoven (op. 18 n.º 1, 62 compases), violín de Mozart (K. 155, 42), coral de Bach (BWV 66.6, 10), Joplin (*Maple Leaf Rag*, 16) y Clara Schumann (*Polonesa* op. 1 n.º 1, 16, con tresillos).
+  - Las genera `eval/build_pages.py` con MuseScore 4.6.5. La referencia es el MusicXML que exporta el propio MuseScore, así que coincide exactamente con lo impreso y no hay que transcribir nada.
+  - Las referencias son independientes de los dos motores, así que no favorecen a ninguno.
+- **Cada página en PDF limpio** y **fotos de las páginas impresas** en distintas condiciones (plana, inclinada, poca luz, curvada), con la cámara y con el escáner de documentos.
+- **Limitación:** el grabado de MuseScore es más limpio y uniforme que el de las partituras reales de papel (fotocopias, ediciones antiguas). Para compensarlo, si da tiempo, se añaden partituras propias corregidas en el editor, anotando que pueden favorecer al motor del que se partió.
 
 **Método** ([eval/README.md](../../eval/README.md)):
 1. `eval/predict.py` convierte cada página dentro del contenedor del servidor, con la misma función que la app, y apunta el tiempo y los fallos.

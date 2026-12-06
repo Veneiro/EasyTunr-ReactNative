@@ -32,7 +32,23 @@ Columnas de `manifest.csv`:
 | `piece` | obra (para agrupar las fotos de una misma página) |
 | `notes` | observaciones (opcional) |
 
-Cómo prepararlo (20–40 páginas):
+### Páginas generadas y fotos (lo que se usa)
+Para no tener que transcribir referencias a mano:
+1. **`build_pages.py`** saca un fragmento de una página de cinco obras de dominio público del corpus de music21: chelo de Beethoven (clave de fa, como una particella de tuba), violín de Mozart, coral de Bach y dos obras de piano (Joplin y Clara Schumann). Las maqueta con MuseScore y deja:
+   - `dataset/print/<pieza>.pdf`, para imprimir;
+   - `dataset/references/<pieza>.musicxml`, su referencia. Es el MusicXML que exporta el propio MuseScore, así que coincide exactamente con lo impreso;
+   - la página en PDF limpio ya dada de alta en el conjunto (`<pieza>-pdf-limpio`).
+   ```bash
+   eval/.venv/Scripts/python eval/build_pages.py   # necesita MuseScore 4 (--musescore o MUSESCORE si no está en la ruta por defecto)
+   ```
+2. **Fotos:** se imprimen las páginas y se fotografía cada una en varias condiciones (`plana`, `inclinada`, `poca_luz`, `curvada`), con la cámara (`camara`) y con el escáner de la app (`escaner`). Se dejan en `dataset/images/` con el nombre `<pieza>-<fuente>-<condición>.jpg`, por ejemplo `bach-coral-escaner-curvada.jpg`.
+3. **`add_photos.py`** da de alta las fotos: añade la fila al manifiesto y copia la referencia de la pieza. Avisa de los nombres que no entiende.
+   ```bash
+   eval/.venv/Scripts/python eval/add_photos.py
+   ```
+
+### Otras páginas
+También se pueden añadir páginas a mano (por ejemplo, partituras propias). Cómo prepararlas:
 1. **Una página por fila.** La referencia contiene solo los compases de esa página. Si se parte de la obra completa en MuseScore, se seleccionan esos compases y se exportan a MusicXML.
 2. **La misma página en varias condiciones** (plana, inclinada, poca luz, curvada; con la cámara y con el escáner): cada foto es una fila con su `id`, y la referencia se copia con cada `id`.
 3. **Referencias de una fuente independiente del OMR:** MuseScore.com o IMSLP (con licencia que lo permita) o una transcripción propia. Corregir en el editor la salida de un motor también sirve, pero la estructura (voces, barras de unión) se parecerá a la de ese motor y le favorecerá en OMR-NED. Si se hace, hay que anotarlo en `notes`.

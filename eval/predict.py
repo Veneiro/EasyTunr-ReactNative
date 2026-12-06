@@ -46,9 +46,9 @@ def read_manifest(dataset: Path) -> list[dict]:
 
 
 def find_image(dataset: Path, page_id: str) -> Path | None:
-    for extension in IMAGE_EXTENSIONS:
-        path = dataset / "images" / f"{page_id}{extension}"
-        if path.is_file():
+    """Imagen de la página; la extensión puede venir en mayúsculas (``.JPG`` de algunos móviles)."""
+    for path in sorted((dataset / "images").glob(f"{page_id}.*")):
+        if path.stem == page_id and path.suffix.lower() in IMAGE_EXTENSIONS:
             return path
     return None
 

@@ -83,3 +83,5 @@ eval/dataset/gt/
 eval/results/*/
 .pytest_cache/
 .ruff_cache/
+eval/dataset/print/
+eval/dataset/references/
