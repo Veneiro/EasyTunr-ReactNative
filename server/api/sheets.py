@@ -9,6 +9,7 @@ from services.scores import (
     ScoreError,
     current_musicxml_file,
     current_version,
+    read_confidence,
     read_musicxml,
     save_version,
     version_files,
@@ -62,7 +63,11 @@ def delete_sheet(sheet_key):
     conversions = current_app.config["CONVERSIONS_FOLDER"]
     remove_quietly(
         *(os.path.join(uploads, target[field]) for field in ("filename", "audio") if target.get(field)),
-        *(os.path.join(conversions, target[field]) for field in ("omr", "musicxml", "reading") if target.get(field)),
+        *(
+            os.path.join(conversions, target[field])
+            for field in ("omr", "musicxml", "reading", "confidence")
+            if target.get(field)
+        ),
         *(os.path.join(conversions, filename) for filename in version_files(target)),
     )
     return jsonify({"message": "Partitura eliminada.", "deleted": serialize_sheet(target)}), 200
@@ -73,8 +78,9 @@ def delete_sheet(sheet_key):
 def get_score(sheet_key):
     """MusicXML vigente de la partitura (la última versión guardada o la salida del OMR), para el editor."""
     _, _, sheet = _find_sheet_by_key(sheet_key)
+    conversions = current_app.config["CONVERSIONS_FOLDER"]
     filename = current_musicxml_file(sheet)
-    path = os.path.join(current_app.config["CONVERSIONS_FOLDER"], filename or "")
+    path = os.path.join(conversions, filename or "")
     if not filename or not os.path.isfile(path):
         return jsonify({"message": "El MusicXML de esta partitura ya no existe en el servidor."}), 404
     try:
@@ -88,6 +94,7 @@ def get_score(sheet_key):
             "engine": sheet.get("engine"),
             "version": current_version(sheet),
             "musicxml": musicxml,
+            "confidence": read_confidence(sheet, conversions),
         }
     ), 200
 

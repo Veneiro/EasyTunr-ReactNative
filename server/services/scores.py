@@ -6,11 +6,15 @@ guarda desde el editor se añade una versión nueva (``sheet["versions"]``, de l
 más antigua a la más reciente) y el editor abre siempre la última.
 """
 
+import json
+import logging
 import os
 import posixpath
 import zipfile
 from datetime import UTC, datetime
 from xml.etree import ElementTree
+
+logger = logging.getLogger(__name__)
 
 # Raíces válidas de un documento MusicXML.
 MUSICXML_ROOTS = {"score-partwise", "score-timewise"}
@@ -45,6 +49,25 @@ def read_musicxml(path):
         return _read_compressed_musicxml(path)
     with open(path, encoding="utf-8") as file:
         return file.read()
+
+
+def read_confidence(sheet, conversions_folder):
+    """Confianza por compás que dio el motor (``confidence.json``), o ``None`` si no hay.
+
+    Solo copisteria la da. Se refiere a los compases de la salida del OMR por su
+    número, así que sigue valiendo para las versiones corregidas mientras no se
+    añadan o borren compases.
+    """
+    filename = sheet.get("confidence")
+    if not filename:
+        return None
+    try:
+        with open(os.path.join(conversions_folder, filename), encoding="utf-8") as file:
+            confidence = json.load(file)
+    except (OSError, ValueError) as error:
+        logger.warning("No se pudo leer %s: %s", filename, error)
+        return None
+    return confidence if confidence.get("aligned") else None
 
 
 def validate_musicxml(text):

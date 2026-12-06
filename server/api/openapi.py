@@ -98,6 +98,11 @@ OPENAPI_SPEC = {
                     "engine": {"type": "string"},
                     "version": {"type": "integer", "description": "0 = salida del OMR; 1..n = versiones guardadas"},
                     "musicxml": {"type": "string"},
+                    "confidence": {
+                        "type": "object",
+                        "nullable": True,
+                        "description": "Confianza por compás (solo copisteria): barra y símbolos de cada compás",
+                    },
                 },
             },
             "SheetList": {

@@ -23,13 +23,17 @@ Cliente                      api/conversions.py                services/*_conver
    cual y cada motor los renderiza.
 3. El motor configurado con `OMR_ENGINE` (`server/omr/`, patrón Strategy) transcribe la imagen como subproceso:
    - **copisteria** (por defecto): un YOLO pequeño detecta los símbolos y un modelo de evidencias los ordena en
-     compases y voces. Genera el MusicXML y un `reading.json` con clase, confianza, pentagrama/compás, voz y onset
-     de cada símbolo. De los PDF, de momento solo transcribe la primera página. ~10 s por página en CPU (detector 2m).
+     compases y voces. Se ejecuta con `server/omr/copisteria_runner.py`, que genera el MusicXML, un `reading.json`
+     con la clase y la confianza de cada símbolo, y un `confidence.json` con la confianza por compás del MusicXML
+     (la que usa el editor para sombrear los compases dudosos). De los PDF, de momento solo transcribe la primera
+     página. ~10 s por página en CPU (detector 2m).
    - **Clarity-OMR**: YOLO detecta cada pentagrama (stage A) y un encoder DaViT + decoder lo transcribe (stage B).
      Admite PDF de varias páginas; no da posiciones ni confianza por nota. ~3 min por página en CPU.
 4. El MusicXML se guarda en `uploads/conversions/<uuid>.musicxml|.mxl` (plano o comprimido, se detecta por la
    cabecera ZIP), junto con `<uuid>.omr.json` (metadatos: motor, origen, fecha) y, con copisteria,
-   `<uuid>.reading.json`. La partitura guarda en Mongo qué motor la generó (`engine`).
+   `<uuid>.reading.json` y `<uuid>.confidence.json`. La partitura guarda en Mongo qué motor la generó (`engine`).
+   Las correcciones del editor se guardan como versiones nuevas (`<uuid>.v<n>.musicxml`) sin tocar la salida del
+   OMR.
 5. **La imagen o PDF original se conserva** en `uploads/` para mostrarla en la biblioteca (y, más adelante, junto
    al editor). Se borra al eliminar la partitura o si la conversión falla.
 

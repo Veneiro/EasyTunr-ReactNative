@@ -80,3 +80,21 @@
   - copisteria se instala en la imagen fijado a un commit, con sus pesos (~120 MB).
   - De los PDF, copisteria solo transcribe la primera página (unir páginas queda pendiente).
   - Ya no hay que copiar a mano pesos para el motor por defecto (los de Clarity siguen haciendo falta si se usa).
+
+## D9 · Confianza del OMR por compás en el editor
+- **Fecha:** 6 dic 2026 · **Estado:** implementada ([E3](experimentos.md#e3)).
+- **Contexto:** copisteria da en `reading.json` la confianza de cada símbolo, pero no a qué compás del MusicXML pertenece. Sin eso no se puede señalar en el editor dónde mirar.
+- **Alternativas:**
+  1. Deducir el compás desde `reading.json` con las cajas de los símbolos: aproximado, y se rompe con los silencios de varios compases y con varios pentagramas.
+  2. Emparejar cada símbolo con su nota del MusicXML: lo más preciso, pero copisteria no conserva ese vínculo al escribir.
+  3. **Ejecutar copisteria con un script propio (`server/omr/copisteria_runner.py`) que reutiliza su lectura y exporta el compás de cada símbolo** (copisteria escribe un compás por par sistema-columna, y cada símbolo sabe su pentagrama y su barra).
+- **Decisión:** la 3, con resaltado por compás.
+- **Motivo:** es exacto (el MusicXML sale idéntico al de `copisteria.pipeline` y los 61 compases de E3 cuadran) y el compás es la unidad en la que el usuario corrige. Si las cuentas no cuadran (`aligned: false`), el editor no resalta nada en lugar de resaltar mal.
+- **Implementación:**
+  - El runner genera `confidence.json`: por compás, la confianza de su barra y la de sus símbolos.
+  - El editor sombrea en naranja los compases con barra dudosa (p < 0,5: probablemente sobra y parte un compás en dos) y en amarillo los que tienen algún símbolo dudoso (p < 0,8). Al tocarlos explica por qué, y el botón ⚠ recorre los compases dudosos.
+  - Si la indicación de compás no está impresa (copisteria la deduce y la escribe oculta), el editor pide confirmarla o corregirla.
+- **Consecuencias:**
+  - Depende de la API interna de copisteria (fijada a un commit en el Dockerfile): al actualizarlo hay que revisar el runner.
+  - La confianza se refiere a los compases de la salida del OMR por su número: sirve para las versiones corregidas mientras no se añadan o borren compases.
+  - Los umbrales (0,5 y 0,8) son provisionales y se ajustarán con E4.

@@ -40,7 +40,7 @@
 
 ### Lo que te diferencia (si da tiempo, en este orden de prioridad)
 1. Imagen original al lado del editor (debajo en móvil), con el compás seleccionado resaltado en la imagen.
-2. Resaltar los símbolos donde el modelo tiene poca confianza (si Clarity da puntuaciones o coordenadas).
+2. ✅ Resaltar los símbolos donde el modelo tiene poca confianza (hecho por compás con copisteria, D9).
 3. Reproducción MIDI.
 
 ### Fuera (trabajo futuro en la memoria)
@@ -64,6 +64,7 @@
 | D6 | Metodología | Scrum con sprints de 1–2 semanas + GitHub Projects | ⏳ |
 | D7 | Captura en móvil | Escáner de documentos nativo con `react-native-document-scanner-plugin` (ML Kit / VisionKit) → requiere development build, no Expo Go | ✅ probado en Android (6 dic) |
 | D8 | Motor OMR | Motor intercambiable detrás de `omr/` (patrón Strategy): **Clarity-OMR** y **copisteria** (KobiMusic, Python, Apache-2.0, modelos copista-2m/28m). Se elige el motor por defecto según la comparativa con el conjunto de prueba. | ✅ implementado (6 dic): copisteria 2m por defecto; se revisa con la comparativa de la semana H |
+| D9 | Confianza del OMR en el editor | Script propio que ejecuta copisteria y exporta el compás de cada símbolo (`confidence.json`); el editor sombrea los compases dudosos y pide el compás si el motor lo ha deducido | ✅ implementado (6 dic) |
 
 ---
 
@@ -203,3 +204,4 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
 - **2026-12-06** · Documentación para la memoria en `docs/memoria/`: requisitos (RF/RNF con estado, casos de uso), arquitectura (componentes, secuencia de una conversión, despliegue, modelo de datos, API), registro de decisiones D1–D8 con su razonamiento y experimentos E1 (Clarity frente a copisteria) y E2 (Verovio frente a OSMD) con método y datos. El planning deja de depender de reuniones con el tutor. Siguiente: prueba del escáner de documentos (D7) y consultar la normativa de TFG (fechas).
 - **2026-12-06** · Escáner de documentos (D7) en la pantalla de foto, probado con una development build de Android. Arreglo de las subidas desde el móvil: desde el SDK 56 el `fetch` de Expo no acepta `{ uri, name, type }` en FormData, así que los archivos van como `File` de expo-file-system. copisteria integrado como motor por defecto detrás de una interfaz común (`server/omr/`, patrón Strategy) con Clarity como alternativa; imagen Docker en Python 3.12. Primera prueba real (E3, foto de *Cumbias*): mucho más rápido y notas mayoritariamente bien, pero no lee el 2/4 impreso (lo deduce y lo oculta; MuseScore lo muestra como 2/2) y mete 3–4 compases sin sentido, que coinciden con barras de confianza casi nula. Siguiente: editor real conectado a la biblioteca (abrir una conversión, guardar versión) y resaltado de símbolos dudosos.
 - **2026-12-06** · Editor conectado a la biblioteca: botón «Editar» en Conversiones que abre la partitura en el editor (Verovio) y «Guardar» que crea una versión nueva (`GET /sheets/<key>/score`, `PUT /sheets/<key>/musicxml`, servicio `services/scores.py`); la salida del OMR no se toca y la descarga da la última versión. Pendiente de probar en móvil. Siguiente: resaltar los símbolos de poca confianza de copisteria (`reading.json` no dice a qué compás pertenece cada símbolo: hay que exportar el compás desde el propio copisteria) y pedir el compás cuando el motor lo infiere.
+- **2026-12-06** · Confianza del OMR en el editor (D9): `server/omr/copisteria_runner.py` ejecuta copisteria y exporta la confianza por compás (`confidence.json`). Comprobado en Docker con la foto de Cumbias: MusicXML idéntico, 61 de 61 compases cuadran, y los compases falsos 21–23 y 31–33 salen marcados. El editor sombrea los compases dudosos, explica el motivo al tocarlos, los recorre con ⚠ y pide confirmar el compás deducido. Siguiente: probarlo en el móvil con una conversión nueva, y después la imagen original junto al editor (las cajas ya están en `confidence.json`).

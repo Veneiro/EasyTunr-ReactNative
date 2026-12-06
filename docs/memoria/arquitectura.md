@@ -131,6 +131,7 @@ classDiagram
     string musicxml  // salida del OMR en conversions/ (nunca se modifica)
     string engine  // motor que la generó (copisteria | clarity-omr)
     string reading  // copisteria: confianza por símbolo (.reading.json)
+    string confidence  // copisteria: confianza por compás (.confidence.json, D9)
     Version[] versions  // correcciones del usuario, de la más antigua a la más reciente
     datetime created_at
   }

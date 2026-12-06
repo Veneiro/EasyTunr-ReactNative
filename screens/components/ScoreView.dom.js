@@ -12,14 +12,21 @@
  * - onEvent: acción nativa (asíncrona) que recibe métricas y la nota seleccionada.
  * - onSave: acción nativa (asíncrona) que recibe el MusicXML editado y devuelve
  *   `{ ok, message }`. Sin ella no se muestra el botón de guardar.
+ * - confidence: confianza por compás del motor OMR (opcional, ver scoreConfidence.js):
+ *   los compases dudosos se sombrean y se explican al tocarlos.
  * - dom: opciones del WebView en nativo (las gestiona Expo).
  */
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import createVerovioModule from "verovio/wasm";
 import { VerovioToolkit } from "verovio/esm";
 
+import { measureDoubts } from "./scoreConfidence";
+
 const SCALE = 40;
 const TAP_RADIUS_PX = 24;
+const DOUBT_COLORS = { bar: "rgba(255, 140, 0, 0.28)", symbols: "rgba(255, 210, 0, 0.25)" };
+// Indicaciones de compás más habituales, para corregir la que deduce el motor.
+const COMMON_TIMES = ["2/4", "3/4", "4/4", "2/2", "3/8", "6/8"];
 const SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const PITCH_NAMES = [
   ["C", 0],
@@ -81,6 +88,52 @@ function serializeWithoutIds(xmlDoc) {
   return new XMLSerializer().serializeToString(copy);
 }
 
+/** Compases del MusicXML (primera parte), en el mismo orden que los dibuja Verovio. */
+const xmlMeasures = (xmlDoc) => [
+  ...xmlDoc.querySelector("part").querySelectorAll(":scope > measure"),
+];
+
+/**
+ * Sombrea los compases dudosos (rectángulo detrás del compás) y anota en cada
+ * <g class="measure"> su número de MusicXML (data-number) para buscarlo al tocar.
+ */
+function markDoubtfulMeasures(container, xmlDoc, doubts) {
+  const measures = xmlMeasures(xmlDoc);
+  container.querySelectorAll("g.measure").forEach((measureEl, index) => {
+    const number = measures[index]?.getAttribute("number");
+    if (number == null) return;
+    measureEl.dataset.number = number;
+    const doubt = doubts.get(number);
+    if (!doubt) return;
+    const box = measureEl.getBBox();
+    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    rect.setAttribute("class", "doubt");
+    rect.setAttribute("x", box.x);
+    rect.setAttribute("y", box.y);
+    rect.setAttribute("width", box.width);
+    rect.setAttribute("height", box.height);
+    rect.setAttribute("fill", DOUBT_COLORS[doubt.level]);
+    measureEl.insertBefore(rect, measureEl.firstChild);
+  });
+}
+
+/** Indicación de compás que el motor dedujo pero que no está impresa ("2/4"), o null. */
+function findInferredTime(xmlDoc) {
+  const time = xmlDoc.querySelector("time");
+  if (time?.getAttribute("print-object") !== "no") return null;
+  return `${time.querySelector("beats")?.textContent}/${time.querySelector("beat-type")?.textContent}`;
+}
+
+/** Fija la primera indicación de compás a `value` ("3/4") y la hace visible. */
+function setFirstTime(xmlDoc, value) {
+  const time = xmlDoc.querySelector("time");
+  if (!time) return;
+  const [beats, beatType] = value.split("/");
+  time.querySelector("beats").textContent = beats;
+  time.querySelector("beat-type").textContent = beatType;
+  time.removeAttribute("print-object");
+}
+
 /** Texto corto de una <note>: compás, altura y figura. */
 function describeNote(noteEl) {
   const measure = noteEl.closest("measure")?.getAttribute("number");
@@ -138,7 +191,7 @@ function findTappedNote(container, event) {
   return best;
 }
 
-export default function ScoreView({ musicxml, onEvent, onSave }) {
+export default function ScoreView({ musicxml, onEvent, onSave, confidence }) {
   const containerRef = useRef(null);
   const xmlDocRef = useRef(null);
   const toolkitRef = useRef(null);
@@ -148,6 +201,16 @@ export default function ScoreView({ musicxml, onEvent, onSave }) {
   // Cambios sin guardar y guardado en curso.
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Compás deducido por el motor (no impreso) pendiente de confirmar, p. ej. "2/4".
+  const [inferredTime, setInferredTime] = useState(null);
+
+  // En nativo `confidence` llega como un objeto nuevo en cada render (cruza el puente):
+  // se compara por contenido para no recalcular ni redibujar sin motivo.
+  const confidenceKey = JSON.stringify(confidence ?? null);
+  const doubts = useMemo(() => measureDoubts(JSON.parse(confidenceKey)), [confidenceKey]);
+  const doubtsRef = useRef(doubts);
+  const doubtNumbers = useMemo(() => [...doubts.keys()], [doubts]);
+  const nextDoubtRef = useRef(0);
 
   // En nativo, cada vez que el padre vuelve a renderizar, onEvent llega como una
   // función nueva (cruza el puente). Se guarda en una ref para que no dispare el
@@ -182,6 +245,7 @@ export default function ScoreView({ musicxml, onEvent, onSave }) {
     for (let page = 1; page <= toolkit.getPageCount(); page++) svg += toolkit.renderToSVG(page);
     container.innerHTML = svg;
     const mapped = tagRenderedNotes(container, xmlDocRef.current);
+    markDoubtfulMeasures(container, xmlDocRef.current, doubtsRef.current);
     if (selectedRef.current) {
       container.querySelector(`[data-en="${selectedRef.current}"]`)?.classList.add("sel");
     }
@@ -203,6 +267,8 @@ export default function ScoreView({ musicxml, onEvent, onSave }) {
         selectedRef.current = null;
         setSelection(null);
         setDirty(false);
+        setInferredTime(findInferredTime(xmlDoc));
+        nextDoubtRef.current = 0;
         const { ms, mapped } = render();
         const notes = xmlDoc.querySelectorAll("note").length;
         setStatus(`WASM ${loadMs} ms · render ${ms} ms · ${mapped}/${notes} notas`);
@@ -218,16 +284,50 @@ export default function ScoreView({ musicxml, onEvent, onSave }) {
     // Solo se recarga si cambia el contenido del MusicXML (los strings se comparan por valor).
   }, [musicxml, render, report]);
 
+  // Si la confianza llega o cambia después del MusicXML, se vuelve a dibujar para sombrear.
+  useEffect(() => {
+    doubtsRef.current = doubts;
+    if (toolkitRef.current && xmlDocRef.current) render();
+  }, [doubts, render]);
+
+  /** Explicación de las dudas del compás `number` (o null si no tiene). */
+  const doubtText = (number) => doubts.get(number)?.reasons.join(" ") || null;
+
   const handleTap = (event) => {
     const container = containerRef.current;
     const el = findTappedNote(container, event);
-    if (!el) return;
+    const measureEl = (el || event.target).closest?.("g.measure");
+    const doubt = measureEl ? doubtText(measureEl.dataset.number) : null;
+    if (!el) {
+      if (doubt) setSelection(`Compás ${measureEl.dataset.number}: ${doubt}`);
+      return;
+    }
     container.querySelectorAll(".sel").forEach((n) => n.classList.remove("sel"));
     el.classList.add("sel");
     selectedRef.current = el.dataset.en;
     const text = describeNote(xmlDocRef.current.querySelector(`note[id="${el.dataset.en}"]`));
-    setSelection(text);
+    setSelection(doubt ? `${text} · ${doubt}` : text);
     report({ type: "select", id: el.dataset.en, text });
+  };
+
+  /** Lleva al siguiente compás dudoso y explica por qué lo es. */
+  const handleNextDoubt = () => {
+    if (!doubtNumbers.length) return;
+    const number = doubtNumbers[nextDoubtRef.current % doubtNumbers.length];
+    nextDoubtRef.current += 1;
+    containerRef.current
+      .querySelector(`g.measure[data-number="${number}"]`)
+      ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    setSelection(`Compás ${number}: ${doubtText(number)}`);
+  };
+
+  /** Confirma (o corrige) el compás que dedujo el motor: queda escrito en la partitura. */
+  const handleConfirmTime = (value) => {
+    setFirstTime(xmlDocRef.current, value);
+    setInferredTime(null);
+    render();
+    setDirty(true);
+    setSelection(`Compás fijado en ${value}.`);
   };
 
   const handleTranspose = (delta) => {
@@ -265,6 +365,11 @@ export default function ScoreView({ musicxml, onEvent, onSave }) {
         <button style={styles.button} onClick={() => handleTranspose(-1)}>
           ▼
         </button>
+        {doubtNumbers.length > 0 && (
+          <button style={{ ...styles.button, ...styles.doubts }} onClick={handleNextDoubt}>
+            ⚠ {doubtNumbers.length}
+          </button>
+        )}
         <span style={styles.info}>{selection || status}</span>
         {canSave && (
           <button
@@ -276,6 +381,22 @@ export default function ScoreView({ musicxml, onEvent, onSave }) {
           </button>
         )}
       </div>
+      {inferredTime && (
+        <div style={styles.banner}>
+          <span style={styles.bannerText}>
+            La partitura no indica el compás; el motor ha supuesto {inferredTime}. ¿Cuál es?
+          </span>
+          {COMMON_TIMES.map((value) => (
+            <button
+              key={value}
+              style={{ ...styles.chip, ...(value === inferredTime ? styles.chipActive : null) }}
+              onClick={() => handleConfirmTime(value)}
+            >
+              {value}
+            </button>
+          ))}
+        </div>
+      )}
       <div ref={containerRef} style={styles.score} onClick={handleTap} />
     </div>
   );
@@ -295,5 +416,18 @@ const styles = {
   button: { minWidth: 44, minHeight: 44, fontSize: 18 },
   info: { fontSize: 13, flex: 1 },
   save: { fontSize: 15, padding: "0 12px" },
+  doubts: { fontSize: 15, background: "#ffe1b3" },
+  banner: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+    padding: 8,
+    background: "#fff4d6",
+    borderBottom: "1px solid #f0d58c",
+  },
+  bannerText: { fontSize: 13, flexBasis: "100%" },
+  chip: { minWidth: 52, minHeight: 40, fontSize: 15 },
+  chipActive: { fontWeight: "bold", border: "2px solid #c77700" },
   score: { flex: 1, overflow: "auto", background: "#fff" },
 };

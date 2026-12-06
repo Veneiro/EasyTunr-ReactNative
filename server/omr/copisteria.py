@@ -5,7 +5,8 @@ símbolos con un YOLO pequeño y los ordena con un modelo de evidencias. Es much
 rápido que Clarity en CPU y da caja y confianza por símbolo (``reading.json``).
 
 Se instala en la imagen Docker en ``/opt/copisteria`` (con la estructura del repo,
-porque lee archivos de su carpeta ``models/``) y se ejecuta como subproceso.
+porque lee archivos de su carpeta ``models/``) y se ejecuta como subproceso a
+través de ``copisteria_runner.py``, que además exporta la confianza por compás.
 """
 
 import logging
@@ -18,6 +19,11 @@ from dataclasses import dataclass, field
 from .base import OMREngine, OMRError, OMRResult, last_error_line, resolve_device
 
 logger = logging.getLogger(__name__)
+
+RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "copisteria_runner.py")
+
+# Archivos que deja el runner además del MusicXML, por nombre lógico (ver OMRResult.extras).
+EXTRA_OUTPUTS = {"reading": "page.reading.json", "confidence": "page.confidence.json"}
 
 # Pesos del detector de símbolos según el tamaño (ver models/README.md de copisteria).
 DETECTOR_WEIGHTS = {
@@ -51,7 +57,7 @@ class CopisteriaEngine(OMREngine):
         self.config = config or CopisteriaConfig()
 
     def transcribe(self, input_path):
-        """Escribe ``<nombre>.musicxml`` y ``<nombre>.reading.json`` junto a la entrada."""
+        """Escribe ``<nombre>.musicxml`` junto a la entrada, y ``.reading.json`` y ``.confidence.json`` como extras."""
         if not os.path.exists(input_path):
             raise OMRError(f"No se encuentra el archivo de entrada: {input_path}")
         models = os.path.join(self.config.repo_path, "models")
@@ -75,8 +81,7 @@ class CopisteriaEngine(OMREngine):
             out_dir = os.path.join(work_dir, "out")
             command = [
                 self.config.python,
-                "-m",
-                "copisteria.pipeline",
+                RUNNER,
                 page,
                 "--out",
                 out_dir,
@@ -104,10 +109,11 @@ class CopisteriaEngine(OMREngine):
 
             output = OMRResult(musicxml_path=f"{base}.musicxml")
             shutil.move(musicxml, output.musicxml_path)
-            reading = os.path.join(out_dir, "page.reading.json")
-            if os.path.isfile(reading):
-                output.extras["reading"] = f"{base}.reading.json"
-                shutil.move(reading, output.extras["reading"])
+            for key, name in EXTRA_OUTPUTS.items():
+                path = os.path.join(out_dir, name)
+                if os.path.isfile(path):
+                    output.extras[key] = f"{base}.{key}.json"
+                    shutil.move(path, output.extras[key])
             return output
         finally:
             shutil.rmtree(work_dir, ignore_errors=True)

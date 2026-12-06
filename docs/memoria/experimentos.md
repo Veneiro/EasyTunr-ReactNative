@@ -114,6 +114,7 @@
 - Los errores se concentran en la estructura (indicación de compás, barras falsas, indicaciones de texto), no en las notas.
 - Cuando el motor no lee el compás, el editor debería pedírselo al usuario en vez de aceptar uno deducido y oculto.
 - **La confianza por símbolo señala los errores:** respalda RF-40 (resaltar lo dudoso en el editor) y una posible regla de limpieza (descartar barras con confianza muy baja), que habría que medir con E4.
+- **Por compás (D9):** con el compás de cada símbolo, salen 13 compases dudosos de 61. Los compases 21–23 y 31–33 son, cada grupo, un único compás real partido por dos barras falsas (p = 0,0003–0,20). Las otras barras dudosas están en los compases 42 y 60. Los demás avisos son notas con p entre 0,51 y 0,75, y la casilla de repetición.
 
 ## Pendientes
 - **E4** · Precisión con el conjunto de prueba (F1 de notas + OMR-NED) por motor (semana B y semana H).

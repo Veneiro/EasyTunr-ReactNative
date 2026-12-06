@@ -31,7 +31,12 @@ export default function EditorScreenView({ name, score, error, onSave }) {
         </View>
       ) : (
         <View style={styles.editor}>
-          <ScoreView musicxml={score.musicxml} onSave={onSave} dom={{ style: { flex: 1 } }} />
+          <ScoreView
+            musicxml={score.musicxml}
+            confidence={score.confidence}
+            onSave={onSave}
+            dom={{ style: { flex: 1 } }}
+          />
         </View>
       )}
     </View>
