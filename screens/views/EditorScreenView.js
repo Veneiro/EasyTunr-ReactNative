@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 
 import EditorLoadingOverlay from "../components/EditorLoadingOverlay";
+import ExportMenu from "../components/ExportMenu";
 import PageImageView from "../components/PageImageView";
 import ScoreView from "../components/ScoreView.dom";
 import styles from "../styles/EditorScreenStyle";
@@ -20,6 +21,8 @@ export default function EditorScreenView({
   score,
   error,
   onSave,
+  onExport,
+  exportMenu,
   onEditorEvent,
   selectedMeasure,
   selectedBox,
@@ -79,6 +82,11 @@ export default function EditorScreenView({
           </Text>
           {score && <Text style={styles.subtitle}>{versionLabel(score)}</Text>}
         </View>
+        {score && (
+          <Pressable style={styles.headerButton} onPress={onExport}>
+            <Text style={styles.headerButtonText}>Exportar</Text>
+          </Pressable>
+        )}
         {hasImage && (
           <Pressable style={styles.headerButton} onPress={() => setShowImage((value) => !value)}>
             <Text style={styles.headerButtonText}>
@@ -103,6 +111,7 @@ export default function EditorScreenView({
           {!sideBySide && image}
         </View>
       )}
+      <ExportMenu {...exportMenu} />
     </View>
   );
 }

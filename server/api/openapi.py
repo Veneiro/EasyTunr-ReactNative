@@ -293,6 +293,35 @@ OPENAPI_SPEC = {
                 },
             }
         },
+        "/sheets/{sheet_key}/export/{format}": {
+            "get": {
+                "summary": "Exportar la versión vigente a MusicXML, MIDI o PDF (generado con Verovio)",
+                "security": _AUTH,
+                "parameters": [
+                    _path_param("sheet_key"),
+                    {
+                        "name": "format",
+                        "in": "path",
+                        "required": True,
+                        "schema": {"type": "string", "enum": ["musicxml", "midi", "pdf"]},
+                    },
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Archivo exportado (descarga con el nombre de la partitura)",
+                        "content": {
+                            "application/vnd.recordare.musicxml+xml": {"schema": _BINARY},
+                            "audio/midi": {"schema": _BINARY},
+                            "application/pdf": {"schema": _BINARY},
+                        },
+                    },
+                    "400": _response("Formato desconocido", "Error"),
+                    "401": _ERROR_401,
+                    "404": _ERROR_404,
+                    "500": _response("La partitura no se pudo exportar", "Error"),
+                },
+            }
+        },
         "/uploads/sheets/{filename}": {
             "get": {
                 "summary": "Descargar el archivo original (imagen, PDF o audio)",

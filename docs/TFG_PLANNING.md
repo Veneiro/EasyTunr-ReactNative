@@ -13,6 +13,7 @@
   4. Con las fotos: `add_photos.py` → `predict.py` con cada motor (copisteria 2m, 28m y Clarity) → `evaluate.py`. Con los resultados se rellenan E4 y E5 en `docs/memoria/experimentos.md` y el capítulo de evaluación.
 - [ ] Consultar la normativa de TFG de la escuela: fechas de depósito y defensa, plantilla de la memoria y trámites con firma del tutor.
 - [ ] Probar en el móvil el editor nuevo (modo escritura de MuseScore, barras de unión, avisos de los compases corregidos).
+- [ ] Reconstruir la imagen del servidor (`docker compose build server`, por Verovio y Cairo de la exportación) y regenerar el development build (`expo-sharing`); después, probar «Exportar» en el móvil.
 
 ---
 
@@ -80,6 +81,7 @@
 | D11 | Duración de los compases | Avisar de los compases que no cuadran y de los que solo cuadran con el relleno invisible del OMR; «unir compás» quita la barra y el relleno | ✅ implementado (6 dic) |
 | D12 | Manejo del editor | Igual que MuseScore 4 (atajos, modo escritura con cursor, barra de herramientas) sobre el motor propio; se descarta integrar Aria/MuseScore (nativo, sin web, GPL v3) | ✅ implementado (6 dic) |
 | D13 | Varias páginas | Transcribir cada página por separado (progreso, saltar las ilegibles) y unir los MusicXML en el servidor (`score_merge.py`), para los dos motores | ✅ implementado (6 dic) |
+| D14 | Exportar | PDF y MIDI generados en el servidor con Verovio (como el editor) + CairoSVG; en el móvil, menú de compartir (`expo-sharing`) | ✅ implementado (6 dic) |
 
 ---
 
@@ -100,7 +102,7 @@
 - [ ] Sin CI.
 - [x] La imagen original se borraba tras convertir → ahora se conserva (PNG normalizado o PDF).
 - [ ] `expo-av` está obsoleto en Expo 55 (pantalla de audio). Fuera de alcance, pero migrar a `expo-audio` si da problemas.
-- [ ] Descarga del MusicXML solo en web (en nativo muestra un aviso) → en móvil, compartir/guardar con `expo-sharing`.
+- [x] Descarga del MusicXML solo en web (en nativo muestra un aviso) → en móvil, compartir/guardar con `expo-sharing` *(6 dic, con la exportación, D14)*.
 
 ### Referencias del estado del arte a revisar
 - **Aria** (https://github.com/hdi200/aria): lector/editor de partituras para iOS/Android (SwiftUI + motor de MuseScore, GPL v3) con escáner OMR en beta. El reconocimiento es en el dispositivo y no publica métricas de precisión. Útil como **rival en la comparativa** y como referencia de captura (escáner de documentos del sistema).
@@ -127,7 +129,7 @@
 - [ ] Crear tablero en GitHub Projects con las tareas de este documento.
 
 ### Semana B · 12–18 dic — Pipeline robusto + base de evaluación
-- [ ] Captura con el escáner de documentos en la pantalla de conversión (móvil).
+- [x] Captura con el escáner de documentos en la pantalla de conversión (móvil). *(hecho con D7; desde el 6 dic sube todas las páginas escaneadas)*
 - [x] Persistir estado de tareas en Mongo (D4); progreso por página.
 - [x] PDF multipágina: progreso por página y unir el resultado (D13; también varias fotos del escáner).
 - [ ] Manejo de errores y mensajes claros al usuario.
@@ -144,7 +146,7 @@
 - [ ] Insertar/borrar notas y silencios; alteraciones; armadura y compás. *(hecho todo salvo cambiar la armadura y el compás en mitad de la obra; el compás inicial ya se confirma)*
 - [x] Deshacer/rehacer (patrón Command).
 - [x] Guardar versión en backend (`PUT /sheets/<key>/musicxml`, historial de versiones) **sin pisar la salida original del OMR** (hace falta para las métricas y para medir cuánto corrige el usuario).
-- [ ] Exportar MusicXML / MIDI / PDF (en móvil, compartir).
+- [x] Exportar MusicXML / MIDI / PDF (en móvil, compartir). *(D14: desde la biblioteca y el editor)*
 - [x] Pruebas unitarias del modelo del editor y de undo/redo (Jest). *(129 pruebas; se irán añadiendo con cada edición nueva)*
 - [ ] Memoria: capítulos de análisis y diseño.
 
@@ -152,7 +154,7 @@
 - [ ] Interfaz de revisión rápida en móvil (táctil) sobre el mismo editor.
 - [ ] Preprocesado OpenCV en el servidor (fotos de galería/web), activable con flag para el A/B.
 - [x] Imagen original al lado del editor con resaltado del compás (si da tiempo).
-- [ ] Pruebas backend (pytest: auth, sheets, conversión con OMR simulado) y de extremo a extremo en web (Playwright): login → subir → convertir → editar → exportar.
+- [ ] Pruebas backend (pytest: auth, sheets, conversión con OMR simulado) *(empezadas: tareas, unión de páginas, conversión de PDF con un motor falso y exportación, 36 pruebas)* y de extremo a extremo en web (Playwright): login → subir → convertir → editar → exportar.
 - [ ] CI con GitHub Actions (lint + pytest + jest).
 
 ### Semana H · 19 – 25 ene — Evaluación
@@ -279,3 +281,8 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
 - **2026-12-06** · Selección múltiple en la galería (móvil) y en la web: varias imágenes se suben como páginas de una sola partitura, en el orden en que se tocan (en la web, ordenadas por nombre). No se mezcla un PDF con imágenes y hay un máximo de 20 (`lib/pageSelection.js`, con pruebas; Jest: 135). Con selección múltiple el selector del sistema no deja recortar; para eso está el escáner.
   - Varias fotos seguidas con la cámara: tras la primera, «Añadir foto» y «Añadir de la galería» suman páginas; se ven como miniaturas numeradas y cada una se puede quitar (✕). Así se pueden subir varias páginas también en Expo Go y en el navegador del móvil, donde no hay escáner. Jest: 139.
   - **Siguiente:** probar en el móvil el escaneo, la cámara y la galería con varias páginas.
+- **2026-12-06** · Exportar a PDF, MIDI y MusicXML (D14), desde la biblioteca y desde el editor.
+  - `GET /sheets/<key>/export/<formato>` exporta la versión vigente al vuelo con `services/score_export.py`: Verovio (la misma librería que el editor) da el MIDI y maqueta el PDF en A4; CairoSVG pasa cada página a PDF y pypdfium2 las junta. La imagen instala Cairo y la fuente Leipzig (sin ella, la figura del tempo salía como un cuadrado).
+  - App: botón «Exportar» con menú de formato. En web se descarga; en el móvil se guarda en la caché y se abre el menú de compartir (`expo-sharing`). En el editor avisa si hay cambios sin guardar (evento `dirty` del editor).
+  - Pruebas: pytest 36 (MIDI con sus notas, PDF de una y de varias páginas en A4, errores) y Jest 147 (formatos y nombre del archivo). De extremo a extremo en Docker: los tres formatos con su tipo y nombre, exporta la última versión guardada, 400/404/401. Coral de Bach: PDF en 0,5 s.
+  - **Siguiente:** reconstruir la imagen y el development build y probarlo en el móvil; CI con las pruebas (semana G) o empezar la memoria.

@@ -186,6 +186,7 @@ Especificación completa en `/docs` (Swagger UI) y `/openapi.json`.
 | DELETE | `/sheets/<sheet_key>` | Borrar partitura y archivos. |
 | GET | `/sheets/<sheet_key>/score` | MusicXML vigente (última versión guardada o salida del OMR), la salida original del OMR si hay versiones (para saber qué compases están corregidos), confianza por compás y ruta de la imagen de la página, para el editor. |
 | PUT | `/sheets/<sheet_key>/musicxml` | Guardar el MusicXML corregido como versión nueva (valida que sea MusicXML bien formado). |
+| GET | `/sheets/<sheet_key>/export/<formato>` | Exportar la versión vigente a MusicXML, MIDI o PDF (D14). |
 | GET | `/uploads/sheets/<f>` · `/uploads/conversions/<f>` | Descargar imagen original o MusicXML, original o corregido (autenticado). |
 | GET | `/health` | Comprobación de vida (Docker). |
 

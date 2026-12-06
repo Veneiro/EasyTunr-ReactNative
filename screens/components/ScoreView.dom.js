@@ -16,7 +16,8 @@
  * Props:
  * - musicxml: texto MusicXML a mostrar.
  * - onEvent: acción nativa (asíncrona) que recibe métricas, la nota seleccionada y
- *   el compás seleccionado (`{ type: "measure", number }`, para la imagen original).
+ *   el compás seleccionado (`{ type: "measure", number }`, para la imagen original),
+ *   y si hay cambios sin guardar (`{ type: "dirty", dirty }`).
  * - onSave: acción nativa (asíncrona) que recibe el MusicXML editado y devuelve
  *   `{ ok, message }`. Sin ella no se muestra el botón de guardar.
  * - confidence: confianza por compás del motor OMR (opcional, ver scoreConfidence.js):
@@ -334,6 +335,10 @@ export default function ScoreView({ musicxml, original, onEvent, onSave, confide
   useEffect(() => {
     onSaveRef.current = onSave;
   }, [onSave]);
+  // Avisa de si hay cambios sin guardar (la pantalla lo usa antes de exportar).
+  useEffect(() => {
+    report({ type: "dirty", dirty: historyState.dirty });
+  }, [historyState.dirty, report]);
   const canSave = typeof onSave === "function";
 
   /** Vuelve a pintar el cursor del modo escritura (o lo quita) y lo deja a la vista. */

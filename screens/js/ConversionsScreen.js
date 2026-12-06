@@ -1,24 +1,14 @@
 import React, { useCallback, useState } from "react";
-import { Platform } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 
 import { authFetchOk, SessionExpiredError } from "../../lib/http";
 import { confirm, notify } from "../../lib/notify";
+import useScoreExport from "../../lib/useScoreExport";
 import ConversionsScreenView from "../views/ConversionsScreenView";
 
 /** Clave estable de una partitura (la del servidor, o un respaldo para datos antiguos). */
 const getSheetKey = (sheet, index) =>
   sheet.sheet_key || sheet.musicxml || sheet.filename || `sheet-${index}`;
-
-/** Archivo MusicXML vigente: la última versión corregida o la salida del OMR. */
-const currentMusicXml = (sheet) => sheet.versions?.at(-1)?.musicxml || sheet.musicxml;
-
-/** Nombre de descarga: el nombre de la partitura con la extensión del archivo real. */
-const downloadNameFor = (sheet, filename) => {
-  const base = (sheet.name || "partitura").replace(/\.[^/.]+$/, "");
-  const extension = filename.match(/\.[^/.]+$/)?.[0] || "";
-  return `${base}${extension}`;
-};
 
 /** Muestra el error salvo si es de sesión caducada (App.js ya vuelve al login). */
 const reportError = (title, error) => {
@@ -27,7 +17,7 @@ const reportError = (title, error) => {
   }
 };
 
-/** Biblioteca de partituras convertidas: ver, editar, descargar, reordenar y borrar. */
+/** Biblioteca de partituras convertidas: ver, editar, exportar, reordenar y borrar. */
 export default function ConversionsScreen({ navigation }) {
   const [conversions, setConversions] = useState([]);
   // Ruta (/uploads/sheets/...) de la imagen abierta en el modal.
@@ -64,30 +54,11 @@ export default function ConversionsScreen({ navigation }) {
     [navigation]
   );
 
-  const downloadMusicXml = useCallback(async (sheet) => {
-    if (Platform.OS !== "web") {
-      notify("No disponible", "Por ahora la descarga directa solo está disponible en la web.");
-      return;
-    }
-    const filename = currentMusicXml(sheet);
-    try {
-      const response = await authFetchOk(
-        `/uploads/conversions/${filename}`,
-        {},
-        "No se pudo descargar el archivo."
-      );
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = downloadNameFor(sheet, filename);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      reportError("Error en la descarga", error);
-    }
-  }, []);
+  const { openExport, menuProps: exportMenu } = useScoreExport();
+  const exportSheet = useCallback(
+    (sheet) => openExport({ sheetKey: sheet.sheet_key, name: sheet.name || sheet.filename }),
+    [openExport]
+  );
 
   const deleteSheet = useCallback(async (sheet) => {
     const sheetName = sheet.name || sheet.filename || "esta partitura";
@@ -138,7 +109,8 @@ export default function ConversionsScreen({ navigation }) {
       onOpenImage={setSelectedImage}
       onCloseImage={() => setSelectedImage(null)}
       onEdit={openEditor}
-      onDownload={downloadMusicXml}
+      onExport={exportSheet}
+      exportMenu={exportMenu}
       onDelete={deleteSheet}
       onReorder={reorderSheets}
     />

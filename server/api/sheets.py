@@ -1,10 +1,12 @@
-"""Biblioteca de partituras del usuario: listar, reordenar, borrar, editar y descargar archivos."""
+"""Biblioteca de partituras del usuario: listar, reordenar, borrar, editar, exportar y descargar archivos."""
 
+import io
 import os
 
-from flask import Blueprint, abort, current_app, jsonify, request, send_from_directory
+from flask import Blueprint, abort, current_app, jsonify, request, send_file, send_from_directory
 from flask_jwt_extended import jwt_required
 
+from services.score_export import EXPORT_FORMATS, export_score
 from services.scores import (
     ScoreError,
     current_musicxml_file,
@@ -120,6 +122,31 @@ def save_score(sheet_key):
         return jsonify({"message": str(error)}), 400
     replace_sheets(user["_id"], sheets)
     return jsonify({"message": "Partitura guardada.", "version": current_version(sheet), **version}), 200
+
+
+@sheets_bp.get("/sheets/<sheet_key>/export/<export_format>")
+@jwt_required()
+def export_sheet(sheet_key, export_format):
+    """Descarga la versión vigente en MusicXML, MIDI o PDF, nombrada como la partitura."""
+    _, _, sheet = _find_sheet_by_key(sheet_key)
+    if export_format not in EXPORT_FORMATS:
+        formats = ", ".join(EXPORT_FORMATS)
+        return jsonify({"message": f"Formato desconocido. Usa uno de estos: {formats}."}), 400
+    filename = current_musicxml_file(sheet)
+    path = os.path.join(current_app.config["CONVERSIONS_FOLDER"], filename or "")
+    if not filename or not os.path.isfile(path):
+        return jsonify({"message": "El MusicXML de esta partitura ya no existe en el servidor."}), 404
+    try:
+        content = export_score(read_musicxml(path), export_format)
+    except (ScoreError, UnicodeDecodeError, OSError) as error:
+        current_app.logger.warning("No se pudo exportar %s a %s: %s", sheet_key, export_format, error)
+        return jsonify({"message": "No se pudo exportar la partitura."}), 500
+
+    extension, mimetype = EXPORT_FORMATS[export_format]
+    download_name = os.path.splitext(sheet.get("name") or "partitura")[0] + extension
+    response = send_file(io.BytesIO(content), mimetype=mimetype, as_attachment=True, download_name=download_name)
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return response
 
 
 @sheets_bp.get("/uploads/sheets/<filename>")

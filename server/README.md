@@ -64,6 +64,7 @@ La referencia completa está en Swagger (`/docs`). Resumen:
 | DELETE | `/sheets/<sheet_key>` | Eliminar una partitura y sus archivos |
 | GET | `/sheets/<sheet_key>/score` | MusicXML vigente (última versión corregida o salida del OMR), la salida original del OMR si hay versiones, y las imágenes de las páginas |
 | PUT | `/sheets/<sheet_key>/musicxml` | Guardar el MusicXML corregido como versión nueva (no pisa la del OMR) |
+| GET | `/sheets/<sheet_key>/export/<musicxml\|midi\|pdf>` | Exportar la versión vigente (MIDI y PDF generados con Verovio; el PDF en A4) |
 | GET | `/uploads/sheets/<file>` · `/uploads/conversions/<file>` | Descargar original o MusicXML |
 
 Todas salvo `/health`, `/docs`, `/register` y `/login` requieren `Authorization: Bearer <token>`. Los errores

@@ -22,6 +22,7 @@ import { CSS } from "@dnd-kit/utilities";
 
 import AnimatedEntrance from "../components/AnimatedEntrance";
 import AuthImage from "../components/AuthImage";
+import ExportMenu from "../components/ExportMenu";
 import GradientBackground from "../components/GradientBackground";
 import ScoreView from "../components/ScoreView.dom";
 import styles from "../styles/ConversionsScreenStyle";
@@ -47,7 +48,7 @@ function NoDrag({ children }) {
 }
 
 /** Contenido de una tarjeta de partitura (común a web y nativo). */
-function SheetCard({ sheet, isActive, onOpenImage, onEdit, onDownload, onDelete }) {
+function SheetCard({ sheet, isActive, onOpenImage, onEdit, onExport, onDelete }) {
   const isPdf = sheet.filename?.toLowerCase().endsWith(".pdf");
   const versions = sheet.versions?.length || 0;
 
@@ -82,17 +83,19 @@ function SheetCard({ sheet, isActive, onOpenImage, onEdit, onDownload, onDelete 
 
       <View style={styles.buttonContainer}>
         {sheet.musicxml && (
-          <NoDrag>
-            <TouchableOpacity style={styles.button} onPress={() => onEdit(sheet)}>
-              <Text style={styles.buttonText}>Editar</Text>
-            </TouchableOpacity>
-          </NoDrag>
+          <>
+            <NoDrag>
+              <TouchableOpacity style={styles.button} onPress={() => onEdit(sheet)}>
+                <Text style={styles.buttonText}>Editar</Text>
+              </TouchableOpacity>
+            </NoDrag>
+            <NoDrag>
+              <TouchableOpacity style={styles.button} onPress={() => onExport(sheet)}>
+                <Text style={styles.buttonText}>Exportar</Text>
+              </TouchableOpacity>
+            </NoDrag>
+          </>
         )}
-        <NoDrag>
-          <TouchableOpacity style={styles.button} onPress={() => onDownload(sheet)}>
-            <Text style={styles.buttonText}>Descargar XML</Text>
-          </TouchableOpacity>
-        </NoDrag>
       </View>
     </View>
   );
@@ -167,13 +170,14 @@ export default function ConversionsScreenView({
   onOpenImage,
   onCloseImage,
   onEdit,
-  onDownload,
+  onExport,
+  exportMenu,
   onDelete,
   onReorder,
 }) {
   const { width } = useWindowDimensions();
   const numColumns = columnsForWidth(width);
-  const cardProps = { onOpenImage, onEdit, onDownload, onDelete };
+  const cardProps = { onOpenImage, onEdit, onExport, onDelete };
   const title = <Text style={styles.title}>Partituras Convertidas</Text>;
   const emptyText = <Text style={styles.emptyText}>No hay partituras convertidas.</Text>;
 
@@ -237,6 +241,8 @@ export default function ConversionsScreenView({
         <View style={styles.editorPreload} pointerEvents="none">
           <ScoreView preload dom={{ style: { width: 1, height: 1 } }} />
         </View>
+
+        <ExportMenu {...exportMenu} />
 
         <Modal visible={Boolean(selectedImage)} transparent animationType="fade">
           <View style={styles.modalContainer}>

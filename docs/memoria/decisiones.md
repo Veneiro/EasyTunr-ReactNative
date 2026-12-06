@@ -191,3 +191,14 @@
   - la confianza por compás (D9) se une igual, con el índice de la página de cada compás, y el editor muestra la página del compás seleccionado.
 - **Motivo:** el usuario ve el progreso («Página 2 de 5»), una página que el motor no puede leer (una portada, una página de texto) se salta en vez de tumbar la conversión, y no depende de qué motor esté configurado.
 - **Consecuencias:** emparejar partes por orden falla si el motor lee un número distinto de pentagramas en una página (p. ej. un sistema con un pentagrama oculto); los compases de silencio lo dejan a la vista para corregirlo. Las ligaduras entre páginas no se unen. Probado con pytest y de extremo a extremo con copisteria (dos páginas: 32 s).
+
+## D14 · Exportar a PDF y MIDI en el servidor con Verovio
+- **Fecha:** 6 dic 2026 · **Estado:** decidida e implementada.
+- **Contexto:** el usuario tiene que poder llevarse la partitura corregida: PDF para tocar, MIDI para escucharla y MusicXML para seguir en otro editor. En el móvil, además, hay que entregar el archivo a otra app.
+- **Alternativas:**
+  - Generarlo en el cliente con el Verovio del editor: el MIDI sí, pero el PDF dependería del diálogo de impresión del navegador (no existe dentro del WebView del móvil) y solo se podría exportar con el editor abierto.
+  - music21 (ya está en el servidor) para MIDI y MuseScore por línea de comandos para PDF: MuseScore pesa cientos de MB en la imagen y maqueta distinto de lo que se ve en el editor.
+  - **Verovio en el servidor** (paquete de Python, la misma versión de la librería que dibuja el editor, D3): MIDI directo y PDF a partir de su SVG con CairoSVG.
+- **Decisión:** la tercera. `GET /sheets/<key>/export/<formato>` exporta la versión vigente al vuelo (no se guarda nada) con `services/score_export.py`: Verovio maqueta en A4 y dibuja cada página en SVG, CairoSVG la pasa a PDF y pypdfium2 junta las páginas. En web el archivo se descarga; en el móvil se guarda en la caché y se abre el menú de compartir (`expo-sharing`).
+- **Motivo:** el PDF se parece a lo que el usuario ve al corregir, funciona igual en web y en el móvil y desde la biblioteca sin abrir el editor, y se prueba con pytest. Tarda ~0,5 s una página y ~1 s una partitura de piano de 25 compases.
+- **Consecuencias:** la imagen necesita `libcairo2` y la fuente musical Leipzig instalada en el sistema: Verovio escribe con ella la figura de las indicaciones de tempo y solo la trae incrustada en CSS, que Cairo no lee (sin ella sale un cuadrado). Se exporta lo guardado: si el editor tiene cambios sin guardar, avisa antes. `expo-sharing` es un módulo nativo: hay que regenerar el development build.

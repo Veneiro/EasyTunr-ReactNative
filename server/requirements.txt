@@ -29,3 +29,7 @@ safetensors>=0.4.5
 huggingface_hub>=0.25.0
 lxml>=5.3.0
 pypdfium2>=4.30.0
+
+# Exportación a MIDI y PDF (la misma librería de dibujo que el editor; CairoSVG necesita libcairo2)
+verovio>=6.0.0,<7.0.0
+cairosvg>=2.7.0,<3.0.0

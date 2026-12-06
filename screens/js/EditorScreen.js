@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { authFetchOk, SessionExpiredError } from "../../lib/http";
+import { confirm } from "../../lib/notify";
+import useScoreExport from "../../lib/useScoreExport";
 import EditorScreenView from "../views/EditorScreenView";
 
 /**
@@ -9,6 +11,9 @@ import EditorScreenView from "../views/EditorScreenView";
  *
  * Junto al editor se muestra la imagen original, con zoom al compás seleccionado
  * (las cajas de cada compás vienen en la confianza del motor).
+ *
+ * «Exportar» descarga la última versión guardada (la genera el servidor); si hay
+ * cambios sin guardar, se avisa antes.
  *
  * Parámetros de navegación: `sheetKey` y `name`.
  */
@@ -24,6 +29,9 @@ export default function EditorScreen({ route }) {
   const [editorStatus, setEditorStatus] = useState({ phase: "opening", message: null });
   const [openedAt] = useState(() => Date.now());
   const openLoggedRef = useRef(false);
+  // Cambios sin guardar en el editor (lo avisa con el evento "dirty").
+  const dirtyRef = useRef(false);
+  const { openExport, menuProps: exportMenu } = useScoreExport();
 
   useEffect(() => {
     let cancelled = false;
@@ -88,6 +96,9 @@ export default function EditorScreen({ route }) {
         case "error":
           setEditorStatus({ phase: "error", message: event.message });
           break;
+        case "dirty":
+          dirtyRef.current = Boolean(event.dirty);
+          break;
         case "measure": {
           setSelectedMeasure(String(event.number));
           // Se pasa a la página del compás (partituras de varias páginas).
@@ -104,6 +115,18 @@ export default function EditorScreen({ route }) {
     },
     [openedAt, score]
   );
+
+  const exportScore = useCallback(async () => {
+    if (dirtyRef.current) {
+      const accepted = await confirm(
+        "Cambios sin guardar",
+        "Se exportará la última versión guardada, sin los cambios que aún no has guardado.",
+        "Exportar"
+      );
+      if (!accepted) return;
+    }
+    openExport({ sheetKey, name: score?.name || name });
+  }, [name, openExport, score, sheetKey]);
 
   // Confianza del compás seleccionado: su caja en la imagen original y su página (si el motor las dio).
   const selectedInfo = useMemo(
@@ -122,6 +145,8 @@ export default function EditorScreen({ route }) {
       score={score}
       error={error}
       onSave={saveScore}
+      onExport={exportScore}
+      exportMenu={exportMenu}
       onEditorEvent={handleEditorEvent}
       selectedMeasure={selectedMeasure}
       selectedBox={selectedBox}

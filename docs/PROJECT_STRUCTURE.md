@@ -9,6 +9,9 @@ EasyTunr-ReactNative/
 │   ├── http.js                 # authFetch: peticiones con token y gestión del 401
 │   ├── conversions.js          # Subida de archivos y espera de la conversión asíncrona
 │   ├── authImage.js            # Descarga de imágenes protegidas por JWT (data URI)
+│   ├── exportFormats.js        # Formatos de exportación (PDF, MIDI, MusicXML) y nombre del archivo
+│   ├── exportScore.js          # Exportar: descarga en web (.native.js: menú de compartir del móvil)
+│   ├── useScoreExport.js       # Estado del menú «Exportar» (biblioteca y editor)
 │   └── notify.js               # Avisos y confirmaciones (web y nativo)
 ├── screens/
 │   ├── js/                     # Lógica (estado y handlers) de cada pantalla
@@ -23,6 +26,7 @@ EasyTunr-ReactNative/
 │       ├── editHistory.js      #   deshacer/rehacer (patrón Command)
 │       ├── scoreConfidence.js  #   compases dudosos a partir de la confianza del OMR
 │       ├── PageImageView.js    #   imagen original con zoom al compás seleccionado
+│       ├── ExportMenu.js       #   menú para elegir el formato de exportación
 │       └── __tests__/          #   pruebas con Jest (npm test)
 │
 ├── server/                     # Backend Flask
@@ -32,13 +36,14 @@ EasyTunr-ReactNative/
 │   ├── api/                    # Rutas HTTP (blueprints)
 │   │   ├── auth.py             #   /register, /login, /user, /auth/refresh
 │   │   ├── conversions.py      #   /upload/photo, /upload/audio, /conversion_status/<id>
-│   │   ├── sheets.py           #   /sheets (listar, reordenar, borrar) y descargas /uploads/*
+│   │   ├── sheets.py           #   /sheets (listar, reordenar, borrar, exportar) y descargas /uploads/*
 │   │   ├── docs.py             #   /health, /openapi.json, /docs (Swagger UI)
 │   │   └── openapi.py          #   Especificación OpenAPI
 │   ├── services/               # Lógica de negocio (sin Flask)
 │   │   ├── image_conversion.py #   Imagen/PDF/varias fotos → MusicXML (normalización, páginas, motor OMR)
 │   │   ├── score_merge.py      #   Unión de las páginas en una partitura (MusicXML y confianza)
 │   │   ├── scores.py           #   Lectura del MusicXML y versiones corregidas
+│   │   ├── score_export.py     #   Exportación a MusicXML, MIDI y PDF (Verovio + CairoSVG)
 │   │   ├── audio_conversion.py #   Audio → MusicXML (pYIN)
 │   │   ├── tasks.py            #   Estado de las conversiones en segundo plano (MongoDB)
 │   │   ├── users.py            #   Usuarios y partituras en MongoDB

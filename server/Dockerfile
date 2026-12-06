@@ -19,6 +19,9 @@ RUN apt-get update \
         libxext6 \
         libxrender1 \
         build-essential \
+        libcairo2 \
+        fontconfig \
+        fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 
 # Índice de PyTorch: cu126 (GPU NVIDIA, también funciona en CPU) o cpu (imagen ~5 GB más ligera).
@@ -29,6 +32,17 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip \
     && pip install --index-url https://download.pytorch.org/whl/${TORCH_INDEX} torch torchvision \
     && pip install --prefer-binary -r requirements.txt
+
+# Exportación a PDF (services/score_export.py): Verovio escribe algunos textos
+# (la figura de las indicaciones de tempo) con su fuente musical Leipzig, que solo
+# trae incrustada en CSS. Se instala en el sistema para que Cairo la encuentre.
+RUN python - <<'PY' && fc-cache -f
+import base64, os, re, verovio
+css = open(os.path.join(os.path.dirname(verovio.__file__), "data", "Leipzig.css"), encoding="utf-8").read()
+os.makedirs("/usr/local/share/fonts", exist_ok=True)
+with open("/usr/local/share/fonts/Leipzig.woff2", "wb") as font:
+    font.write(base64.b64decode(re.search(r"base64,([A-Za-z0-9+/=]+)", css).group(1)))
+PY
 
 # Motor copisteria (Apache-2.0), fijado a una versión probada. Se instala con la
 # estructura del repo (lee archivos de su carpeta models/) fuera de /app, que en
