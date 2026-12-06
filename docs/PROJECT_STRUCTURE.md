@@ -51,6 +51,12 @@ EasyTunr-ReactNative/
 │   ├── Dockerfile
 │   └── .env.example            # Plantilla de server/.env
 │
+├── eval/                       # Evaluación de los motores OMR (ver eval/README.md)
+│   ├── predict.py              #   convierte el conjunto de prueba con un motor (en el contenedor)
+│   ├── evaluate.py             #   OMR-NED (musicdiff) + F1 de notas → results/summary.md
+│   ├── metrics.py              #   F1 de notas alineando con LCS
+│   ├── dataset/manifest.csv    #   páginas del conjunto (imágenes y referencias, fuera de git)
+│   └── tests/                  #   pruebas de las métricas (pytest)
 ├── android/ ios/               # Proyectos nativos (Expo prebuild)
 ├── docker-compose.yml          # MongoDB 7 + backend (docker-compose.gpu.yml para NVIDIA)
 ├── wsl-up.sh / wsl-down.sh / wsl-logs.sh / wsl-setup-gpu.sh

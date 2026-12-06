@@ -122,7 +122,29 @@
   - El relleno es una señal de error más directa que la confianza: habría que medir con E4 cuántos de esos compases tienen de verdad notas que faltan.
 
 ## Pendientes
-- **E4** · Precisión con el conjunto de prueba (F1 de notas + OMR-NED) por motor (semana B y semana H).
+- **E4** · Precisión con el conjunto de prueba por motor (semana B y semana H). Método preparado; faltan el conjunto de prueba y los resultados (ver abajo).
 - **E5** · A/B de captura: foto sin tratar, escáner de documentos y preprocesado OpenCV, por condición: plana, inclinada, poca luz, curvada (semana F–G).
 - **E6** · Comparativa con otras herramientas (Aria/ScoreScanner, Audiveris…) (semana H).
 - **E7** · Estudio con usuarios: tiempo de corrección y SUS (semana H).
+
+<a id="e4"></a>
+## E4 · Precisión de cada motor con el conjunto de prueba (método; resultados pendientes)
+
+**Objetivo:** precisión de partida de cada motor (copisteria 2m y 28m, Clarity), para elegir el motor por defecto (D8) y como base de E5 y E6.
+
+**Entrada:** el conjunto de prueba de `eval/dataset/` (20–40 páginas):
+- PDF/escaneos limpios y fotos reales en distintas condiciones (plana, inclinada, poca luz, curvada; con la cámara y con el escáner de documentos);
+- cada página con su partitura de referencia en MusicXML, de una fuente independiente del OMR.
+
+**Método** ([eval/README.md](../../eval/README.md)):
+1. `eval/predict.py` convierte cada página dentro del contenedor del servidor, con la misma función que la app, y apunta el tiempo y los fallos.
+2. `eval/evaluate.py` puntúa con las métricas de D5 (OMR-NED con musicdiff, F1 de notas, compases y tiempo) por motor, por condición y por tipo de error.
+
+**Comprobación del montaje (6 dic):**
+- Con una página idéntica a su referencia sale OMR-NED 0 y F1 1. Una página sin predicción cuenta como vacía (OMR-NED 0,996, F1 0).
+- La salida de copisteria para Cumbias, comparada con su versión corregida en el editor, da OMR-NED 0,003 y F1 0,998 (la corrección fue pequeña).
+- `predict.py` en el contenedor reproduce exactamente la conversión de la app: las mismas 240 notas y 61 compases (F1 1,0).
+- Tarda 66 s por página con copista-2m: cada página arranca el proceso de copisteria y carga el modelo, igual que en la app.
+- Pruebas de las métricas: 9 con pytest.
+
+**Resultados:** pendientes del conjunto de prueba.

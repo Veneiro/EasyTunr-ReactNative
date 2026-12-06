@@ -52,8 +52,18 @@
 
 <a id="d5"></a>
 ## D5 · Métrica de precisión
-- **Estado:** pendiente (semana B).
-- **Propuesta:** F1 a nivel de nota (altura + duración) alineando por compás, y además **OMR-NED**, la métrica que publica copisteria, para que los números sean comparables con los suyos.
+- **Fecha:** 6 dic 2026 · **Estado:** decidida e implementada en [`eval/`](../../eval/README.md).
+- **Decisión:** dos métricas complementarias y dos indicadores:
+  - **OMR-NED**, calculada con musicdiff (MIT) y agregada sobre el conjunto como hace musicdiff (suma de ediciones / suma de símbolos). Es la métrica que publica copisteria y la de la bibliografía reciente de OMR, así que los números son comparables con los suyos. Además desglosa el error por tipo (nota, figura, compás entero…).
+  - **F1 de notas**, de altura + duración y solo de altura, implementación propia. Las notas de las dos partituras se ordenan por inicio y altura (sin distinguir partes ni voces) y se alinean con la subsecuencia común más larga (LCS).
+  - **Indicadores:** páginas con otro número de compases que la referencia, y tiempo por página.
+- **Alternativas descartadas:**
+  - **F1 alineando compás a compás** (la propuesta inicial): una barra falsa, el error más frecuente de copisteria (E3), descuadra todos los compases siguientes y hunde la métrica aunque las notas estén bien.
+  - **TEDn:** pide una implementación propia del árbol de MusicXML, y OMR-NED ya cubre la comparación estructural.
+- **Motivo del F1 propio:** OMR-NED mezcla todos los tipos de símbolo (notas, barras de unión, compases, armaduras). El F1 responde directamente a «qué parte de las notas ha acertado» y separa los errores de altura de los de ritmo.
+- **Consecuencias:**
+  - musicdiff necesita music21 10 y el servidor usa la 9, así que la puntuación se ejecuta en un entorno aparte. Las predicciones se generan dentro del contenedor del servidor con la misma función de conversión que la app (`predict.py`), así que se mide lo que obtiene el usuario.
+  - Una página que el motor no puede leer cuenta como partitura vacía (OMR-NED ≈ 1), como en el banco de pruebas de copisteria.
 
 <a id="d6"></a>
 ## D6 · Metodología

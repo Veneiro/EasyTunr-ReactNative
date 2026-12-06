@@ -39,6 +39,7 @@ npm run lint           # ESLint
 npm run format         # Prettier (format:check para solo comprobar)
 npm test               # Pruebas unitarias del editor (Jest)
 cd server && ruff check . && ruff format .
+cd eval && ruff check . && ruff format .   # y python -m pytest (ver eval/README.md)
 ```
 
 ## Documentación
@@ -47,3 +48,4 @@ cd server && ruff check . && ruff format .
 - [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md): estructura y convenciones
 - [docs/CONVERSIONS.md](docs/CONVERSIONS.md): cómo funcionan las conversiones
 - [server/README.md](server/README.md): backend, variables y endpoints
+- [eval/README.md](eval/README.md): evaluación de los motores OMR (conjunto de prueba y métricas)

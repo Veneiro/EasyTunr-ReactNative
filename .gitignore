@@ -75,3 +75,11 @@ server/clarity/uploads/
 # Carpetas nativas generadas por Expo (npx expo prebuild)
 /android
 /ios
+
+# Evaluación: las páginas y sus referencias pueden tener derechos de autor y pesan
+# (se guardan fuera de git); el manifiesto y el resumen de resultados sí van.
+eval/dataset/images/
+eval/dataset/gt/
+eval/results/*/
+.pytest_cache/
+.ruff_cache/

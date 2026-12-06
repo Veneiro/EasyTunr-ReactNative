@@ -60,7 +60,7 @@
 | D2 | Audio → MusicXML | Congelado, trabajo futuro | ✅ decidido |
 | D3 | Librería de dibujo del editor | **Verovio** (toolkit WASM). El MusicXML (DOM) es la fuente de verdad; Verovio solo dibuja. Frente a OSMD: arranca el doble de rápido en móvil, se lee mejor en pantalla estrecha y da la temporización MIDI (para reproducir y resaltar). Como contrapartida pesa más (2,4 MB comprimido frente a 0,39 MB) y es LGPL-3.0. | ✅ decidido (6 dic, probado en web y en un móvil real) |
 | D4 | Cola de tareas | Persistir estado en Mongo (+ hilo/ThreadPool) o RQ+Redis | ⏳ |
-| D5 | Métrica de precisión | F1 a nivel de nota (altura+duración) por compás; opcional TEDn / musicdiff | ⏳ |
+| D5 | Métrica de precisión | **OMR-NED** con musicdiff (comparable con copisteria) + **F1 de notas** propio alineando con LCS (robusto a barras de más); además compases mal y tiempo por página | ✅ implementado (6 dic) en `eval/` |
 | D6 | Metodología | Scrum con sprints de 1–2 semanas + GitHub Projects | ⏳ |
 | D7 | Captura en móvil | Escáner de documentos nativo con `react-native-document-scanner-plugin` (ML Kit / VisionKit) → requiere development build, no Expo Go | ✅ probado en Android (6 dic) |
 | D8 | Motor OMR | Motor intercambiable detrás de `omr/` (patrón Strategy): **Clarity-OMR** y **copisteria** (KobiMusic, Python, Apache-2.0, modelos copista-2m/28m). Se elige el motor por defecto según la comparativa con el conjunto de prueba. | ✅ implementado (6 dic): copisteria 2m por defecto; se revisa con la comparativa de la semana H |
@@ -120,7 +120,7 @@
 - [ ] PDF multipágina: progreso por página y unir el resultado.
 - [ ] Manejo de errores y mensajes claros al usuario.
 - [ ] **Conjunto de prueba**: 20–40 páginas (fotos reales en distintas condiciones + PDFs limpios) con su partitura de referencia (MuseScore/IMSLP). Guardar en `eval/dataset/` (o fuera del repo si pesa).
-- [ ] **Script de métricas** `eval/evaluate.py`: compara MusicXML predicho vs referencia → F1 de notas y **OMR-NED** (la métrica de copisteria, para que los números sean comparables). Obtener la **precisión de partida** de cada motor.
+- [ ] **Script de métricas** `eval/evaluate.py`: compara MusicXML predicho vs referencia → F1 de notas y **OMR-NED** (la métrica de copisteria, para que los números sean comparables). Obtener la **precisión de partida** de cada motor. *(scripts hechos y probados con el motor real; falta el conjunto de prueba para la precisión de partida)*
 - [x] Motor OMR intercambiable en `omr/` (Clarity + copisteria, elegible por configuración) (D8).
 - [ ] Memoria: empezar estado del arte (OMR, formatos MusicXML/MEI, editores, Aria).
 
@@ -248,3 +248,9 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
   - **Los compases corregidos** dejan de mostrar las dudas del motor, también tras guardar y volver a abrir: se comparan con la salida original del OMR, que ahora devuelve `GET /sheets/<key>/score`. Las comprobaciones de duración se hacen sobre la versión actual.
   - Pruebas: 129 con Jest; el endpoint, comprobado con el cliente de pruebas de Flask dentro del contenedor, y en el navegador cuatro corcheas escritas salen unidas de dos en dos.
   - Siguiente: probarlo en el móvil; exportar o la evaluación (semana B).
+- **2026-12-06** · Evaluación (semana B, D5): `eval/` con `predict.py`, `evaluate.py` y `metrics.py`.
+  - **`predict.py`:** convierte el conjunto de prueba dentro del contenedor del servidor con la misma función que la app. Es resumible y apunta el tiempo y los fallos.
+  - **`evaluate.py`:** OMR-NED con musicdiff (agregado como hace copisteria, con los errores por tipo), F1 de notas propio con alineación LCS (no le afectan las barras de más), compases mal y tiempo. Saca las tablas en `results/summary.md`, por motor y por condición.
+  - **Comprobado:** `predict.py` reproduce exactamente la conversión de la app (Cumbias: 240 notas y 61 compases), y las métricas dan 0/1 con páginas idénticas y vacía si falla el motor. 9 pruebas con pytest.
+  - Las imágenes y referencias quedan fuera de git (derechos de autor y tamaño).
+  - **Siguiente:** que el usuario reúna el conjunto de prueba (20–40 páginas con su referencia, ver `eval/README.md`) para sacar la precisión de partida (E4). Mientras, D4 (estado de las tareas en Mongo) y PDF multipágina.
