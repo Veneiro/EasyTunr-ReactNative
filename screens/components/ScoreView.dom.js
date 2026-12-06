@@ -1,0 +1,254 @@
+"use dom";
+
+/**
+ * Visor/editor de partituras con Verovio (componente web compartido).
+ *
+ * En web se ejecuta como un componente React normal; en Android/iOS, Expo lo
+ * monta dentro de un WebView (DOM component). La fuente de verdad es el DOM del
+ * MusicXML: Verovio solo dibuja, y cada edición modifica el XML y vuelve a dibujar.
+ *
+ * Props:
+ * - musicxml: texto MusicXML a mostrar.
+ * - onEvent: acción nativa (asíncrona) que recibe métricas y la nota seleccionada.
+ * - dom: opciones del WebView en nativo (las gestiona Expo).
+ */
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import createVerovioModule from "verovio/wasm";
+import { VerovioToolkit } from "verovio/esm";
+
+const SCALE = 40;
+const TAP_RADIUS_PX = 24;
+const SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const PITCH_NAMES = [
+  ["C", 0],
+  ["C", 1],
+  ["D", 0],
+  ["E", -1],
+  ["E", 0],
+  ["F", 0],
+  ["F", 1],
+  ["G", 0],
+  ["G", 1],
+  ["A", 0],
+  ["B", -1],
+  ["B", 0],
+];
+
+let toolkitPromise = null;
+
+/** Carga el módulo WASM una sola vez por WebView/página. */
+function getToolkit() {
+  if (!toolkitPromise) {
+    toolkitPromise = createVerovioModule().then((module) => new VerovioToolkit(module));
+  }
+  return toolkitPromise;
+}
+
+/** Sube o baja `delta` semitonos una <note> del MusicXML. Devuelve false si es un silencio. */
+function transposeNote(noteEl, delta) {
+  const pitch = noteEl.querySelector("pitch");
+  if (!pitch) return false;
+  const stepEl = pitch.querySelector("step");
+  const octaveEl = pitch.querySelector("octave");
+  let alterEl = pitch.querySelector("alter");
+  const midi =
+    (Number(octaveEl.textContent) + 1) * 12 +
+    SEMITONES[stepEl.textContent] +
+    Number(alterEl?.textContent || 0) +
+    delta;
+  const [step, alter] = PITCH_NAMES[((midi % 12) + 12) % 12];
+  stepEl.textContent = step;
+  octaveEl.textContent = String(Math.floor(midi / 12) - 1);
+  if (alter) {
+    if (!alterEl) {
+      alterEl = noteEl.ownerDocument.createElement("alter");
+      pitch.insertBefore(alterEl, octaveEl);
+    }
+    alterEl.textContent = String(alter);
+  } else if (alterEl) {
+    alterEl.remove();
+  }
+  noteEl.querySelector("accidental")?.remove();
+  return true;
+}
+
+/** Texto corto de una <note>: compás, altura y figura. */
+function describeNote(noteEl) {
+  const measure = noteEl.closest("measure")?.getAttribute("number");
+  const pitch = noteEl.querySelector("pitch");
+  const accidental = { 1: "♯", "-1": "♭" }[pitch?.querySelector("alter")?.textContent] || "";
+  const name = pitch
+    ? `${pitch.querySelector("step").textContent}${accidental}${pitch.querySelector("octave").textContent}`
+    : "silencio";
+  return `compás ${measure} · ${name} · ${noteEl.querySelector("type")?.textContent || ""}`;
+}
+
+/**
+ * Verovio no conserva los ids del MusicXML: se emparejan las notas dibujadas con
+ * las <note> por compás, capa (voz) y orden, y se marca cada grupo con data-en.
+ */
+function tagRenderedNotes(container, xmlDoc) {
+  const xmlMeasures = [...xmlDoc.querySelector("part").querySelectorAll(":scope > measure")];
+  let mapped = 0;
+  container.querySelectorAll("g.measure").forEach((measureEl, index) => {
+    const byVoice = {};
+    xmlMeasures[index]?.querySelectorAll("note").forEach((note) => {
+      const voice = note.querySelector("voice")?.textContent || "1";
+      (byVoice[voice] ||= []).push(note);
+    });
+    const voices = Object.keys(byVoice).sort();
+    measureEl.querySelectorAll("g.layer").forEach((layer, layerIndex) => {
+      layer.querySelectorAll("g.note, g.rest, g.mRest").forEach((el, i) => {
+        const note = byVoice[voices[layerIndex]]?.[i];
+        if (note) {
+          el.dataset.en = note.getAttribute("id");
+          mapped++;
+        }
+      });
+    });
+  });
+  return mapped;
+}
+
+/** Nota bajo el dedo o, si no hay ninguna, la más cercana dentro de TAP_RADIUS_PX. */
+function findTappedNote(container, event) {
+  const direct = event.target.closest?.("[data-en]");
+  if (direct) return direct;
+  let best = null;
+  let bestDistance = TAP_RADIUS_PX;
+  container.querySelectorAll("[data-en]").forEach((el) => {
+    const r = el.getBoundingClientRect();
+    const dx = Math.max(r.left - event.clientX, 0, event.clientX - r.right);
+    const dy = Math.max(r.top - event.clientY, 0, event.clientY - r.bottom);
+    const distance = Math.hypot(dx, dy);
+    if (distance < bestDistance) {
+      best = el;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}
+
+export default function ScoreView({ musicxml, onEvent }) {
+  const containerRef = useRef(null);
+  const xmlDocRef = useRef(null);
+  const toolkitRef = useRef(null);
+  const selectedRef = useRef(null);
+  const [selection, setSelection] = useState(null);
+  const [status, setStatus] = useState("Cargando Verovio…");
+
+  // En nativo, cada vez que el padre vuelve a renderizar, onEvent llega como una
+  // función nueva (cruza el puente). Se guarda en una ref para que no dispare el
+  // efecto de carga: si no, se recargaría el MusicXML original en bucle.
+  const onEventRef = useRef(onEvent);
+  useEffect(() => {
+    onEventRef.current = onEvent;
+  }, [onEvent]);
+  const report = useCallback((data) => {
+    onEventRef.current?.(data)?.catch?.(() => {});
+  }, []);
+
+  /** Dibuja el XML actual y vuelve a marcar la selección. Devuelve el tiempo en ms. */
+  const render = useCallback(() => {
+    const started = performance.now();
+    const toolkit = toolkitRef.current;
+    const container = containerRef.current;
+    toolkit.setOptions({
+      scale: SCALE,
+      pageWidth: Math.floor(((container.clientWidth || 360) - 8) * (100 / SCALE)),
+      adjustPageHeight: true,
+      breaks: "auto",
+      svgHtml5: true,
+    });
+    toolkit.loadData(new XMLSerializer().serializeToString(xmlDocRef.current));
+    let svg = "";
+    for (let page = 1; page <= toolkit.getPageCount(); page++) svg += toolkit.renderToSVG(page);
+    container.innerHTML = svg;
+    const mapped = tagRenderedNotes(container, xmlDocRef.current);
+    if (selectedRef.current) {
+      container.querySelector(`[data-en="${selectedRef.current}"]`)?.classList.add("sel");
+    }
+    return { ms: Math.round(performance.now() - started), mapped };
+  }, []);
+
+  useEffect(() => {
+    if (!musicxml) return;
+    let cancelled = false;
+    const started = performance.now();
+    getToolkit()
+      .then((toolkit) => {
+        if (cancelled) return;
+        const loadMs = Math.round(performance.now() - started);
+        toolkitRef.current = toolkit;
+        const xmlDoc = new DOMParser().parseFromString(musicxml, "application/xml");
+        xmlDoc.querySelectorAll("note").forEach((note, i) => note.setAttribute("id", `en${i}`));
+        xmlDocRef.current = xmlDoc;
+        const { ms, mapped } = render();
+        const notes = xmlDoc.querySelectorAll("note").length;
+        setStatus(`WASM ${loadMs} ms · render ${ms} ms · ${mapped}/${notes} notas`);
+        report({ type: "ready", loadMs, renderMs: ms, notes, mapped, xmlChars: musicxml.length });
+      })
+      .catch((error) => {
+        setStatus(`Error: ${error.message}`);
+        report({ type: "error", message: String(error.message) });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Solo se recarga si cambia el contenido del MusicXML (los strings se comparan por valor).
+  }, [musicxml, render, report]);
+
+  const handleTap = (event) => {
+    const container = containerRef.current;
+    const el = findTappedNote(container, event);
+    if (!el) return;
+    container.querySelectorAll(".sel").forEach((n) => n.classList.remove("sel"));
+    el.classList.add("sel");
+    selectedRef.current = el.dataset.en;
+    const text = describeNote(xmlDocRef.current.querySelector(`note[id="${el.dataset.en}"]`));
+    setSelection(text);
+    report({ type: "select", id: el.dataset.en, text });
+  };
+
+  const handleTranspose = (delta) => {
+    const id = selectedRef.current;
+    const note = id && xmlDocRef.current.querySelector(`note[id="${id}"]`);
+    if (!note || !transposeNote(note, delta)) return;
+    const { ms } = render();
+    const text = describeNote(note);
+    setSelection(`${text} · ${ms} ms`);
+    report({ type: "edit", id, text, renderMs: ms });
+  };
+
+  return (
+    <div style={styles.root}>
+      <style>{".sel, .sel * { fill: #d00 !important; stroke: #d00 !important; }"}</style>
+      <div style={styles.toolbar}>
+        <button style={styles.button} onClick={() => handleTranspose(1)}>
+          ▲
+        </button>
+        <button style={styles.button} onClick={() => handleTranspose(-1)}>
+          ▼
+        </button>
+        <span style={styles.info}>{selection || status}</span>
+      </div>
+      <div ref={containerRef} style={styles.score} onClick={handleTap} />
+    </div>
+  );
+}
+
+const styles = {
+  root: { display: "flex", flexDirection: "column", height: "100%", fontFamily: "system-ui" },
+  toolbar: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    padding: 8,
+    background: "#f3f3f3",
+    position: "sticky",
+    top: 0,
+  },
+  button: { minWidth: 44, minHeight: 44, fontSize: 18 },
+  info: { fontSize: 13 },
+  score: { flex: 1, overflow: "auto", background: "#fff" },
+};
