@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import jwt_required
 
-from extensions import omr_pipeline, tasks
+from extensions import omr_engine, tasks
 from omr import OMRError
 from services import ConversionError
 from services.audio_conversion import convert_audio_to_musicxml
@@ -37,9 +37,7 @@ def upload_photo():
         upload=photo,
         default_extension=".jpg",
         display_name=(request.form.get("name") or "").strip() or photo.filename,
-        convert=functools.partial(
-            convert_image_to_musicxml, conversions_folder=conversions_folder, pipeline=omr_pipeline
-        ),
+        convert=functools.partial(convert_image_to_musicxml, conversions_folder=conversions_folder, engine=omr_engine),
         processing_message="Detectando pentagramas y transcribiendo notas (puede tardar unos minutos)...",
     )
     return jsonify({"task_id": task_id, "status": "pending", "message": "Conversión iniciada."}), 202

@@ -8,13 +8,13 @@ from flask_bcrypt import Bcrypt
 from flask_jwt_extended import JWTManager
 from flask_pymongo import PyMongo
 
-from omr import OMRPipeline
+from omr import create_engine
 from services.tasks import TaskRegistry
 
 mongo = PyMongo()
 bcrypt = Bcrypt()
 jwt = JWTManager()
 
-# Estado de las conversiones en segundo plano y motor OMR (uno por proceso).
+# Estado de las conversiones en segundo plano y motor OMR (uno por proceso; se elige con OMR_ENGINE).
 tasks = TaskRegistry()
-omr_pipeline = OMRPipeline()
+omr_engine = create_engine()

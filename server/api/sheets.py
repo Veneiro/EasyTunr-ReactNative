@@ -59,7 +59,7 @@ def delete_sheet(sheet_key):
     conversions = current_app.config["CONVERSIONS_FOLDER"]
     remove_quietly(
         *(os.path.join(uploads, target[field]) for field in ("filename", "audio") if target.get(field)),
-        *(os.path.join(conversions, target[field]) for field in ("omr", "musicxml") if target.get(field)),
+        *(os.path.join(conversions, target[field]) for field in ("omr", "musicxml", "reading") if target.get(field)),
     )
     return jsonify({"message": "Partitura eliminada.", "deleted": serialize_sheet(target)}), 200
 

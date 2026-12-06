@@ -39,10 +39,10 @@ if ! docker image inspect mongo:7 >/dev/null 2>&1; then
   docker tag mirror.gcr.io/library/mongo:7 mongo:7
 fi
 
-if ! docker image inspect python:3.11-slim >/dev/null 2>&1; then
-  echo "[INFO] Precargando python:3.11-slim desde mirror.gcr.io..."
-  docker pull mirror.gcr.io/library/python:3.11-slim
-  docker tag mirror.gcr.io/library/python:3.11-slim python:3.11-slim
+if ! docker image inspect python:3.12-slim >/dev/null 2>&1; then
+  echo "[INFO] Precargando python:3.12-slim desde mirror.gcr.io..."
+  docker pull mirror.gcr.io/library/python:3.12-slim
+  docker tag mirror.gcr.io/library/python:3.12-slim python:3.12-slim
 fi
 
 export JWT_SECRET_KEY="${JWT_SECRET_KEY:-dev-only-change-me}"

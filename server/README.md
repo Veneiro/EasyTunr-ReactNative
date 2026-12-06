@@ -4,10 +4,12 @@ Backend Flask: autenticación JWT, conversión de partituras (imagen/PDF y audio
 partituras en MongoDB. La estructura del código está descrita en
 [docs/PROJECT_STRUCTURE.md](../docs/PROJECT_STRUCTURE.md).
 
-## Requisito previo: Clarity-OMR
+## Motores OMR
 
-El código de Clarity-OMR está en `server/clarity/`, pero los pesos del modelo no se versionan. Copia
-`yolo.pt` y `model.safetensors` a `server/clarity/` (o descárgalos de HuggingFace `clquwu/Clarity-OMR`).
+- **copisteria** (por defecto): la imagen Docker lo instala con sus pesos al construirse. Fuera de Docker hay que
+  instalarlo a mano (ver [docs/CONVERSIONS.md](../docs/CONVERSIONS.md)).
+- **Clarity-OMR** (`OMR_ENGINE=clarity`): el código está en `server/clarity/`, pero los pesos no se versionan.
+  Copia `yolo.pt` y `model.safetensors` a `server/clarity/` (o descárgalos de HuggingFace `clquwu/Clarity-OMR`).
 
 ## Opción 1: Docker en WSL (recomendada)
 
@@ -43,7 +45,7 @@ python server.py
 ## Variables de entorno
 
 Ver [`.env.example`](.env.example). Obligatorias: `MONGO_URI` y `JWT_SECRET_KEY` (≥ 32 caracteres). Las de
-Clarity-OMR (`OMR_*`) están explicadas en [docs/CONVERSIONS.md](../docs/CONVERSIONS.md).
+los motores OMR (`OMR_*`) están explicadas en [docs/CONVERSIONS.md](../docs/CONVERSIONS.md).
 
 ## Endpoints
 

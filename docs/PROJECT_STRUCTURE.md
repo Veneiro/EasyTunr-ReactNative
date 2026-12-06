@@ -27,12 +27,15 @@ EasyTunr-ReactNative/
 │   │   ├── docs.py             #   /health, /openapi.json, /docs (Swagger UI)
 │   │   └── openapi.py          #   Especificación OpenAPI
 │   ├── services/               # Lógica de negocio (sin Flask)
-│   │   ├── image_conversion.py #   Imagen/PDF → MusicXML (normalización + Clarity)
+│   │   ├── image_conversion.py #   Imagen/PDF → MusicXML (normalización + motor OMR)
 │   │   ├── audio_conversion.py #   Audio → MusicXML (pYIN)
 │   │   ├── tasks.py            #   Estado de las conversiones en segundo plano
 │   │   ├── users.py            #   Usuarios y partituras en MongoDB
 │   │   └── storage.py          #   Archivos en disco
-│   ├── omr/pipeline.py         # Envoltorio del subproceso de Clarity-OMR
+│   ├── omr/                    # Motores OMR intercambiables (patrón Strategy)
+│   │   ├── base.py             #   Interfaz OMREngine, OMRResult, OMRError
+│   │   ├── copisteria.py       #   Motor copisteria (por defecto)
+│   │   └── clarity.py          #   Motor Clarity-OMR
 │   ├── clarity/                # Código de Clarity-OMR (los pesos no se versionan)
 │   ├── requirements.txt        # Dependencias Python (única fuente)
 │   ├── pyproject.toml          # Configuración de Ruff
@@ -58,7 +61,7 @@ EasyTunr-ReactNative/
 ## Tech stack
 
 - **Frontend:** React Native 0.83, Expo 55, React 19.2, React Navigation 7, react-native-paper, dnd-kit (web).
-- **Backend:** Flask 3, flask-jwt-extended, PyMongo, Clarity-OMR (PyTorch), librosa, music21, Gunicorn.
+- **Backend:** Flask 3, flask-jwt-extended, PyMongo, copisteria y Clarity-OMR (PyTorch), librosa, music21, Gunicorn.
 - **Infra:** Docker Compose (MongoDB 7 + backend), scripts para WSL.
 
 ## Problemas frecuentes

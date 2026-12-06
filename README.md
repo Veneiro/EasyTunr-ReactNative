@@ -1,7 +1,8 @@
 # EasyTunr
 
 Aplicación que convierte fotos o PDF de partituras (y grabaciones de melodías) a **MusicXML**.
-Frontend en React Native + Expo (web principalmente) y backend Flask + MongoDB con el modelo
+Frontend en React Native + Expo (móvil y web) y backend Flask + MongoDB con dos motores de reconocimiento
+intercambiables: [copisteria](https://github.com/kobimusic/copisteria) (por defecto) y
 [Clarity-OMR](https://github.com/clquwu/Clarity-OMR).
 
 Proyecto de TFG: el alcance y el planning están en [docs/TFG_PLANNING.md](docs/TFG_PLANNING.md).

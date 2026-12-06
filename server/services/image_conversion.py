@@ -9,7 +9,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from services import ConversionError
 from services.storage import remove_quietly
 
-# Lado máximo en píxeles: ~300 DPI de un A4, la resolución con la que se entrenó Clarity.
+# Lado máximo en píxeles: ~300 DPI de un A4, la resolución con la que se entrenaron los modelos.
 MAX_IMAGE_SIDE = 3500
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".pdf"}
@@ -21,11 +21,11 @@ def is_allowed_file(filename):
     return extension in ALLOWED_EXTENSIONS
 
 
-def convert_image_to_musicxml(source_path, conversions_folder, pipeline):
-    """Transcribe ``source_path`` con ``pipeline`` y guarda el resultado en ``conversions_folder``.
+def convert_image_to_musicxml(source_path, conversions_folder, engine):
+    """Transcribe ``source_path`` con el motor OMR ``engine`` y guarda el resultado en ``conversions_folder``.
 
     Las imágenes se normalizan a PNG (rotación EXIF y tamaño máximo); los PDF se
-    pasan tal cual porque Clarity los renderiza. El archivo de entrada se conserva
+    pasan tal cual (cada motor los renderiza). El archivo de entrada se conserva
     para poder mostrarlo después junto a la partitura.
 
     Devuelve los campos de la partitura que se guardan en MongoDB.
@@ -36,20 +36,27 @@ def convert_image_to_musicxml(source_path, conversions_folder, pipeline):
     base = os.path.splitext(os.path.basename(input_path))[0]
 
     try:
-        raw_output = pipeline.transcribe(input_path)
+        result = engine.transcribe(input_path)
     except Exception:
         remove_quietly(input_path)
         raise
 
-    extension = ".mxl" if _is_compressed_musicxml(raw_output) else ".musicxml"
+    extension = ".mxl" if _is_compressed_musicxml(result.musicxml_path) else ".musicxml"
     musicxml_file = f"{base}{extension}"
-    os.replace(raw_output, os.path.join(conversions_folder, musicxml_file))
+    os.replace(result.musicxml_path, os.path.join(conversions_folder, musicxml_file))
+
+    # Archivos extra del motor (p. ej. reading.json de copisteria: cajas y confianza por símbolo).
+    extras = {}
+    for key, path in result.extras.items():
+        extras[key] = f"{base}.{key}{os.path.splitext(path)[1]}"
+        os.replace(path, os.path.join(conversions_folder, extras[key]))
 
     omr_file = f"{base}.omr.json"
     metadata = {
-        "engine": "clarity-omr",
+        "engine": engine.name,
         "source": os.path.basename(input_path),
         "musicxml": musicxml_file,
+        **extras,
         "created_at": datetime.now(UTC).isoformat(),
     }
     with open(os.path.join(conversions_folder, omr_file), "w", encoding="utf-8") as file:
@@ -60,6 +67,8 @@ def convert_image_to_musicxml(source_path, conversions_folder, pipeline):
         "filename": os.path.basename(input_path),
         "omr": omr_file,
         "musicxml": musicxml_file,
+        "engine": engine.name,
+        **extras,
     }
 
 

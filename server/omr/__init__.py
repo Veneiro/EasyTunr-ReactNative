@@ -1,5 +1,39 @@
-"""Reconocimiento óptico de partituras (OMR) con Clarity-OMR."""
+"""Reconocimiento óptico de partituras (OMR) con motores intercambiables.
 
-from .pipeline import OMRError, OMRPipeline, OMRPipelineConfig
+``create_engine`` elige el motor con la variable de entorno ``OMR_ENGINE``
+(``copisteria`` por defecto, o ``clarity``).
+"""
 
-__all__ = ["OMRError", "OMRPipeline", "OMRPipelineConfig"]
+import os
+
+from .base import OMREngine, OMRError, OMRResult
+from .clarity import ClarityConfig, ClarityEngine
+from .copisteria import CopisteriaConfig, CopisteriaEngine
+
+ENGINES = {
+    "copisteria": CopisteriaEngine,
+    "clarity": ClarityEngine,
+}
+
+DEFAULT_ENGINE = "copisteria"
+
+
+def create_engine(name=None):
+    """Crea el motor ``name`` (o el de ``OMR_ENGINE``)."""
+    key = (name or os.getenv("OMR_ENGINE", DEFAULT_ENGINE)).strip().lower()
+    if key not in ENGINES:
+        raise ValueError(f"OMR_ENGINE desconocido: {key!r} (opciones: {', '.join(ENGINES)})")
+    return ENGINES[key]()
+
+
+__all__ = [
+    "ENGINES",
+    "ClarityConfig",
+    "ClarityEngine",
+    "CopisteriaConfig",
+    "CopisteriaEngine",
+    "OMREngine",
+    "OMRError",
+    "OMRResult",
+    "create_engine",
+]

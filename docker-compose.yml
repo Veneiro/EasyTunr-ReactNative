@@ -29,6 +29,10 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
       # auto: usa la GPU si el contenedor la ve (docker-compose.gpu.yml), si no CPU.
       OMR_DEVICE: ${OMR_DEVICE:-auto}
+      # Motor OMR: copisteria (rápido, cajas y confianza por símbolo) o clarity.
+      OMR_ENGINE: ${OMR_ENGINE:-copisteria}
+      # Detector de copisteria: 2m (más rápido) o 28m.
+      OMR_COPISTERIA_DETECTOR: ${OMR_COPISTERIA_DETECTOR:-2m}
       OMR_CLARITY_REPO_PATH: ${OMR_CLARITY_REPO_PATH:-/app/clarity}
       OMR_CLARITY_PYTHON: ${OMR_CLARITY_PYTHON:-python}
       OMR_CLARITY_FAST: ${OMR_CLARITY_FAST:-true}

@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1.7
-FROM python:3.11-slim
+# copisteria necesita Python >= 3.12.
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -28,6 +29,13 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip \
     && pip install --index-url https://download.pytorch.org/whl/${TORCH_INDEX} torch torchvision \
     && pip install --prefer-binary -r requirements.txt
+
+# Motor copisteria (Apache-2.0), fijado a una versión probada. Se instala con la
+# estructura del repo (lee archivos de su carpeta models/) fuera de /app, que en
+# desarrollo se sustituye por el código montado. Los pesos (~120 MB) se descargan
+# de Hugging Face al construir la imagen.
+ARG COPISTERIA_REF=2be4a9d88c15fd6b36fe7c97e0fa816f08804570
+RUN --mount=type=cache,target=/root/.cache/pip     python -c "import io, tarfile, urllib.request; tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen('https://github.com/kobimusic/copisteria/archive/${COPISTERIA_REF}.tar.gz').read())).extractall('/opt')"     && mv /opt/copisteria-${COPISTERIA_REF} /opt/copisteria     && pip install -e /opt/copisteria     && python -c "from huggingface_hub import snapshot_download as d; [d(r, allow_patterns=['*.pt'], local_dir='/opt/copisteria/models') for r in ('kobimusic/copista-2m', 'kobimusic/copista-28m')]"     && find /opt/copisteria/models -name '*.pt' -exec ls -la {} +
 
 COPY . .
 
