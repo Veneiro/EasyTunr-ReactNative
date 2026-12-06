@@ -4,16 +4,18 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 
 import { startConversion, waitForConversion } from "../../lib/conversions";
+import { isDocumentScannerAvailable, scanDocument as openScanner } from "../../lib/documentScanner";
 import { SessionExpiredError } from "../../lib/http";
 import { notify } from "../../lib/notify";
+import { appendFile } from "../../lib/uploadFile";
 import PhotoConverterView from "../views/PhotoConverterView";
 
 /**
- * Subida de una foto (galería o cámara) o PDF de partitura y seguimiento de su
- * conversión a MusicXML.
+ * Subida de una partitura (escáner de documentos, galería, cámara o PDF) y
+ * seguimiento de su conversión a MusicXML.
  *
- * En web se usan `<input type="file">` ocultos; en nativo, expo-image-picker y
- * expo-document-picker.
+ * En web se usan `<input type="file">` ocultos; en nativo, el escáner del sistema
+ * (solo en development builds), expo-image-picker y expo-document-picker.
  */
 export default function PhotoConverter({ navigation }) {
   // Archivo seleccionado: { uri, name, isPdf, file? } (file solo en web).
@@ -46,18 +48,9 @@ export default function PhotoConverter({ navigation }) {
     return () => clearInterval(timer);
   }, [uploading]);
 
-  const buildFormData = () => {
+  const buildFormData = async () => {
     const formData = new FormData();
-    if (selected.file) {
-      formData.append("photo", selected.file, selected.file.name);
-    } else {
-      const type = selected.isPdf
-        ? "application/pdf"
-        : selected.name.toLowerCase().endsWith(".png")
-          ? "image/png"
-          : "image/jpeg";
-      formData.append("photo", { uri: selected.uri, name: selected.name, type });
-    }
+    await appendFile(formData, "photo", selected);
     const displayName = name.trim() || selected.name;
     formData.append("name", displayName);
     return formData;
@@ -73,7 +66,7 @@ export default function PhotoConverter({ navigation }) {
     setNow(Date.now());
     setUploadPhase("Subiendo archivo...");
     try {
-      const taskId = await startConversion("/upload/photo", buildFormData());
+      const taskId = await startConversion("/upload/photo", await buildFormData());
       setUploadPhase("Reconociendo la partitura con el modelo...");
       const task = await waitForConversion(taskId, {
         onProgress: setUploadPhase,
@@ -144,6 +137,17 @@ export default function PhotoConverter({ navigation }) {
     }
   };
 
+  const scanDocument = async () => {
+    try {
+      const page = await openScanner();
+      if (page) {
+        setSelected({ ...page, isPdf: false });
+      }
+    } catch (error) {
+      notify("No se pudo escanear", error.message);
+    }
+  };
+
   const pickPdf = async () => {
     const result = await DocumentPicker.getDocumentAsync({
       type: "application/pdf",
@@ -178,6 +182,8 @@ export default function PhotoConverter({ navigation }) {
       pickImage={pickImage}
       pickPdf={pickPdf}
       takePhoto={takePhoto}
+      canScan={isDocumentScannerAvailable}
+      scanDocument={scanDocument}
       uploadImage={uploadImage}
       fileInputRef={fileInputRef}
       cameraInputRef={cameraInputRef}

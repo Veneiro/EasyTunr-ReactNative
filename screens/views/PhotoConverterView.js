@@ -23,6 +23,8 @@ export default function PhotoConverterView({
   pickImage,
   pickPdf,
   takePhoto,
+  canScan,
+  scanDocument,
   uploadImage,
   fileInputRef,
   cameraInputRef,
@@ -55,6 +57,12 @@ export default function PhotoConverterView({
                   onChangeText={setName}
                 />
                 <View style={styles.buttonRow}>
+                  {canScan && (
+                    // Opción recomendada en móvil: el escáner del sistema recorta y endereza.
+                    <TouchableOpacity style={styles.button} onPress={scanDocument}>
+                      <Text style={styles.buttonText}>📑 Escanear Documento</Text>
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity style={styles.button} onPress={pickImage}>
                     <Text style={styles.buttonText}>🖼️ Seleccionar Imagen</Text>
                   </TouchableOpacity>

@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Platform } from "react-native";
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -12,6 +11,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { startConversion, waitForConversion } from "../../lib/conversions";
 import { SessionExpiredError } from "../../lib/http";
 import { notify } from "../../lib/notify";
+import { appendFile } from "../../lib/uploadFile";
 import AudioScreenView from "../views/AudioScreenView";
 
 const MIME_TYPES = { mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4" };
@@ -80,13 +80,7 @@ export default function AudioScreen({ navigation }) {
 
   const buildFormData = async () => {
     const formData = new FormData();
-    if (Platform.OS === "web") {
-      // En web la grabación es una URI blob: y el archivo elegido viene como File.
-      const blob = audio.file || (await (await fetch(audio.uri)).blob());
-      formData.append("audio", blob, audio.name);
-    } else {
-      formData.append("audio", { uri: audio.uri, name: audio.name, type: audio.type });
-    }
+    await appendFile(formData, "audio", audio);
     return formData;
   };
 

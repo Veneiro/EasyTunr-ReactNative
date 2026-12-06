@@ -27,7 +27,8 @@
         }
       ],
       "expo-asset",
-      "@react-native-vector-icons/material-design-icons"
+      "@react-native-vector-icons/material-design-icons",
+      "react-native-document-scanner-plugin"
     ]
   }
 }
