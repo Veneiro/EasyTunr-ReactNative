@@ -71,3 +71,7 @@ server/clarity/*.safetensors
 server/clarity/*.pt
 server/clarity/output/
 server/clarity/uploads/
+
+# Carpetas nativas generadas por Expo (npx expo prebuild)
+/android
+/ios
