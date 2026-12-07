@@ -1,6 +1,6 @@
 # Requisitos
 
-> Borrador para el capítulo 4 (Análisis). Estado a 6 dic 2026.
+> Borrador para el capítulo 4 (Análisis). Estado a 7 dic 2026.
 > **Estado:** ✅ implementado · 🟡 parcial · ⏳ pendiente · 💡 opcional (si da tiempo).
 
 ## 1. Actores
@@ -19,6 +19,9 @@
 | RF-01 | Registrarse con correo y contraseña (mínimo 6 caracteres). | ✅ |
 | RF-02 | Iniciar y cerrar sesión. | ✅ |
 | RF-03 | Mantener la sesión: renovación del token y cierre por inactividad o caducidad. | ✅ |
+| RF-04 | Entrar en la web sin escribir la contraseña, escaneando con el móvil (que ya tiene la sesión abierta) un código QR de un solo uso. | 💡 (propuesta del rediseño; viabilidad en [diseno-interfaz.md §6.2](diseno-interfaz.md#62-entrar-en-el-ordenador-con-el-móvil-rf-04-y-sesiones-abiertas-rf-05--coste-medio-23-días)) |
+| RF-05 | Ver las sesiones abiertas (dispositivo, cómo se inició) y cerrar cualquiera. | 💡 (necesita registrar y poder revocar los tokens) |
+| RF-06 | Cambiar la contraseña. | 💡 |
 
 ### Captura y conversión
 | ID | Requisito | Estado |
@@ -39,6 +42,10 @@
 | RF-21 | Reordenar la lista (arrastrar en web y en móvil). | ✅ |
 | RF-22 | Borrar una partitura y sus archivos. | ✅ |
 | RF-23 | Descargar el MusicXML. | ✅ |
+| RF-24 | Papelera: lo borrado se puede restaurar durante 30 días; después se elimina con sus archivos. | 💡 (propuesta del rediseño; viabilidad en [diseno-interfaz.md §6.1](diseno-interfaz.md#61-papelera-rf-24--coste-bajo-1-día)) |
+| RF-25 | Cambiar el nombre de una partitura. | ⏳ |
+| RF-26 | Buscar por nombre y filtrar la biblioteca (por revisar, listas, con errores). | ⏳ |
+| RF-27 | Ver en la biblioteca cuántos compases dudosos tiene cada partitura. | 💡 (hace falta guardar un resumen de dudas por partitura) |
 
 ### Editor de corrección
 | ID | Requisito | Estado |
@@ -74,6 +81,8 @@ Conversión de audio a MusicXML (el código existente se mantiene pero no se amp
 | RNF-09 | Despliegue | Backend reproducible con Docker Compose; GPU opcional. | `docker compose up` en una máquina limpia. |
 | RNF-10 | Extensibilidad | Añadir un motor OMR nuevo sin tocar la API (patrón Strategy). | ✅ copisteria añadido así (`server/omr/`). |
 | RNF-11 | Licencias | Dependencias compatibles con la publicación del código (Verovio LGPL-3.0, copisteria Apache-2.0). | Revisión de licencias. |
+| RNF-12 | Accesibilidad | Contraste WCAG 2.2 AA (≥ 4,5:1 en texto normal), objetivos táctiles ≥ 44 × 44 px, iconos con etiqueta y estados que no dependen solo del color. | Contrastes calculados en [diseno-interfaz.md §3](diseno-interfaz.md#3-sistema-visual) (todos ≥ 5,2:1 en el rediseño); revisión de la app implementada. |
+| RNF-13 | Usabilidad | Interfaz adaptada a cada uso: en el móvil, escanear a un toque desde cualquier pantalla; en pantalla ancha, menú lateral y editor con la imagen original y los avisos a la vista. | Bocetos en [docs/diseno/](../diseno/README.md); recuento de pasos y SUS en el estudio con usuarios. |
 
 ## 4. Casos de uso principales
 
@@ -84,6 +93,8 @@ flowchart LR
   U --- CU2[CU-2 Revisar y corregir una partitura]
   U --- CU3[CU-3 Gestionar la biblioteca]
   U --- CU4[CU-4 Exportar o compartir]
+  U --- CU5[CU-5 Recuperar una partitura de la papelera]
+  U --- CU6[CU-6 Entrar en la web con el móvil]
   CU1 -.-> OMR((Motor OMR))
 ```
 
@@ -116,3 +127,17 @@ Listar con miniaturas, reordenar arrastrando y borrar con confirmación.
 
 ### CU-4 · Exportar o compartir
 Desde la biblioteca o el editor, «Exportar» → PDF, MIDI o MusicXML de la última versión guardada. En web se descarga; en el móvil se abre el menú de compartir del sistema (guardar en Archivos, correo, WhatsApp, abrir en MuseScore…). Si el editor tiene cambios sin guardar, avisa antes.
+
+### CU-5 · Recuperar una partitura de la papelera (propuesta, RF-24)
+- **Precondición:** la partitura se borró hace menos de 30 días.
+- **Flujo principal:** el usuario abre la Papelera, ve lo borrado con los días que quedan y pulsa «Restaurar». La partitura vuelve a la biblioteca con todas sus versiones.
+- **Alternativas:** «Borrar para siempre» o «Vaciar papelera» eliminan también los archivos, sin vuelta atrás. A los 30 días el servidor las elimina solo.
+
+### CU-6 · Entrar en la web con el móvil (propuesta, RF-04)
+- **Precondición:** sesión abierta en el móvil.
+- **Flujo principal:**
+  1. En la web, el usuario pulsa «Entrar con el móvil» y aparece un código QR que caduca en 2 minutos.
+  2. En el móvil abre Cuenta › «Entrar en el ordenador con QR» y escanea el código.
+  3. El móvil enseña qué navegador pide entrar y el usuario pulsa «Permitir acceso».
+  4. La web entra con su sesión, que aparece en «Sesiones abiertas» (RF-05).
+- **Alternativas:** 2a. El código caduca: se genera otro. 2b. Sin cámara: se escribe el código corto que aparece bajo el QR.

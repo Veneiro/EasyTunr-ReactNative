@@ -8,6 +8,7 @@ Documentos de trabajo que se van completando a la vez que el proyecto y que lueg
 | [arquitectura.md](arquitectura.md) | Componentes, despliegue, flujo de una conversión, modelo de datos y API | 5. Diseño |
 | [decisiones.md](decisiones.md) | Registro de decisiones técnicas (contexto, alternativas, motivo, consecuencias) | 3. Metodología · 5. Diseño |
 | [experimentos.md](experimentos.md) | Pruebas y mediciones con su método y sus datos | 2. Estado del arte · 8. Evaluación |
+| [diseno-interfaz.md](diseno-interfaz.md) | Rediseño de la interfaz: problemas de la actual, sistema visual (colores con su contraste), navegación, inventario de pantallas, viabilidad de las secciones nuevas y plan por fases. Bocetos y capturas en [docs/diseno/](../diseno/README.md) | 4. Análisis · 5. Diseño · 8. Evaluación |
 
 ## Cómo mantenerlos
 - **Cuándo:** al cerrar una tarea del planning, actualizar el documento afectado en el mismo commit (requisito nuevo, decisión tomada, experimento hecho).

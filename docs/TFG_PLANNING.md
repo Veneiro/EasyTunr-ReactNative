@@ -13,6 +13,8 @@
   4. Con las fotos: `add_photos.py` → `predict.py` con cada motor (copisteria 2m, 28m y Clarity) → `evaluate.py`. Con los resultados se rellenan E4 y E5 en `docs/memoria/experimentos.md` y el capítulo de evaluación.
 - [ ] Consultar la normativa de TFG de la escuela: fechas de depósito y defensa, plantilla de la memoria y trámites con firma del tutor.
 - [ ] Probar en el móvil el editor nuevo (modo escritura de MuseScore, barras de unión, avisos de los compases corregidos).
+- [x] **Capturas de la interfaz actual antes de empezar el rediseño** (web y móvil: acceso, inicio, foto, conversiones, editor, audio). Hacen falta para comparar antes y después en la memoria; después de la fase 1 ya no se podrán sacar sin volver atrás en git.
+- [ ] Revisar los bocetos del rediseño ([docs/diseno/](diseno/README.md)) y decidir si entran la Papelera y el acceso con QR.
 - [ ] Reconstruir la imagen del servidor (`docker compose build server`, por Verovio y Cairo de la exportación) y regenerar el development build (`expo-sharing`); después, probar «Exportar» en el móvil.
 
 ---
@@ -82,6 +84,9 @@
 | D12 | Manejo del editor | Igual que MuseScore 4 (atajos, modo escritura con cursor, barra de herramientas) sobre el motor propio; se descarta integrar Aria/MuseScore (nativo, sin web, GPL v3) | ✅ implementado (6 dic) |
 | D13 | Varias páginas | Transcribir cada página por separado (progreso, saltar las ilegibles) y unir los MusicXML en el servidor (`score_merge.py`), para los dos motores | ✅ implementado (6 dic) |
 | D14 | Exportar | PDF y MIDI generados en el servidor con Verovio (como el editor) + CairoSVG; en el móvil, menú de compartir (`expo-sharing`) | ✅ implementado (6 dic) |
+| D15 | Rediseño de la interfaz | Sistema visual propio (paleta violeta más sobria, contraste AA) y navegación adaptable: barra inferior en el móvil, menú lateral en pantalla ancha. No se quita ninguna sección. Bocetos de todas las pantallas en `docs/diseno/` | ✅ decidido (7 dic); implementación ⏳ |
+| D16 | Papelera | Borrado lógico (`deleted_at`) y purga a los 30 días al listar y al arrancar | 💡 propuesta (7 dic) |
+| D17 | Entrar con el móvil | QR de un solo uso al estilo WhatsApp Web + sesiones registradas y revocables | 💡 propuesta (7 dic) |
 
 ---
 
@@ -125,6 +130,7 @@
 - [x] Prueba rápida de **copisteria** (2m y 28m) en Docker con las mismas partituras que Clarity: calidad, tiempo, y formato de `reading.json` (cajas/confianza por símbolo, compás) → D8.
 - [x] Prueba rápida del escáner de documentos nativo en un development build (D7).
 - [x] Borrador de requisitos (RF, RNF, casos de uso) y diagramas de arquitectura (componentes, despliegue, secuencia, datos) → [docs/memoria/](memoria/README.md).
+- [x] Bocetos del rediseño de todas las pantallas (móvil y ordenador) y documento de diseño de la interfaz (D15) → [docs/memoria/diseno-interfaz.md](memoria/diseno-interfaz.md), [docs/diseno/](diseno/README.md).
 - [ ] Consultar la normativa de TFG de la escuela: **fechas de depósito y defensa**, formato y plantilla de la memoria, y qué trámites necesitan la firma del tutor.
 - [ ] Crear tablero en GitHub Projects con las tareas de este documento.
 
@@ -152,6 +158,9 @@
 
 ### Semanas F–G · 9 – 18 ene — Móvil, preprocesado y calidad
 - [ ] Interfaz de revisión rápida en móvil (táctil) sobre el mismo editor.
+- [ ] Rediseño de la interfaz, fases 1–3 de [diseno-interfaz.md §8](memoria/diseno-interfaz.md#8-plan-de-implementación): fichas de diseño y componentes, navegación adaptable y pantallas existentes. Antes de empezar, las capturas de la interfaz actual.
+- [ ] Rediseño, fase 4: buscar y filtrar, renombrar, estados vacío y de error, preferencias, refresco de la biblioteca.
+- [ ] 💡 Papelera (D16, RF-24) y entrar en la web con el móvil (D17, RF-04/05).
 - [ ] Preprocesado OpenCV en el servidor (fotos de galería/web), activable con flag para el A/B.
 - [x] Imagen original al lado del editor con resaltado del compás (si da tiempo).
 - [ ] Pruebas backend (pytest: auth, sheets, conversión con OMR simulado) *(empezadas: tareas, unión de páginas, conversión de PDF con un motor falso y exportación, 36 pruebas)* y de extremo a extremo en web (Playwright): login → subir → convertir → editar → exportar.
@@ -175,7 +184,7 @@
 - [ ] Depósito.
 
 ### Si vas justo, recorta en este orden
-Reproducción MIDI → resaltado de confianza → resaltado en la imagen → preprocesado OpenCV (si el escáner nativo ya da buena calidad) → comparativa con herramientas distintas de Aria. **Nunca recortar**: captura en móvil, editor de corrección, evaluación con métricas, pruebas, memoria.
+Actividad reciente y notificaciones del rediseño → entrar con el móvil (D17) → papelera (D16) → reproducción MIDI → resaltado de confianza → resaltado en la imagen → preprocesado OpenCV (si el escáner nativo ya da buena calidad) → comparativa con herramientas distintas de Aria. **Nunca recortar**: captura en móvil, editor de corrección, evaluación con métricas, pruebas, memoria.
 
 ---
 
@@ -184,7 +193,7 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
 2. Estado del arte (OMR, formatos MusicXML/MEI, editores y apps existentes, incl. Aria)
 3. Metodología y planificación (Scrum, sprints, costes, replanificación del 5 dic)
 4. Análisis (requisitos, casos de uso)
-5. Diseño (arquitectura, modelo de datos, API, diseño del editor compartido web/móvil, OMR en servidor vs en dispositivo)
+5. Diseño (arquitectura, modelo de datos, API, diseño del editor compartido web/móvil, diseño de la interfaz, OMR en servidor vs en dispositivo)
 6. Implementación (captura, pipeline, preprocesado, editor, despliegue)
 7. Pruebas (unitarias, integración, extremo a extremo, CI)
 8. Evaluación (precisión A/B, comparativa con otras herramientas, estudio de usuarios, SUS)
@@ -286,3 +295,11 @@ Reproducción MIDI → resaltado de confianza → resaltado en la imagen → pre
   - App: botón «Exportar» con menú de formato. En web se descarga; en el móvil se guarda en la caché y se abre el menú de compartir (`expo-sharing`). En el editor avisa si hay cambios sin guardar (evento `dirty` del editor).
   - Pruebas: pytest 36 (MIDI con sus notas, PDF de una y de varias páginas en A4, errores) y Jest 147 (formatos y nombre del archivo). De extremo a extremo en Docker: los tres formatos con su tipo y nombre, exporta la última versión guardada, 400/404/401. Coral de Bach: PDF en 0,5 s.
   - **Siguiente:** reconstruir la imagen y el development build y probarlo en el móvil; CI con las pruebas (semana G) o empezar la memoria.
+- **2026-12-07** · Rediseño de la interfaz (D15), solo diseño, sin tocar código de la app:
+  - Revisión de la interfaz actual: navegación con iconos sin texto, la misma maqueta en el móvil y en el ordenador, emojis como iconos, colores de estado sin contraste suficiente (verde 2,83:1, rosa 4,22:1).
+  - Bocetos de **todas** las secciones, sin quitar ninguna (Audio vuelve a la navegación; la prueba del editor sigue en desarrollo): 14 pantallas de móvil, 9 de ordenador y el sistema visual. Paleta violeta más sobria (primario `#6D4AF0`), contraste AA medido en todos los textos (≥ 5,2:1).
+  - Secciones nuevas propuestas con su viabilidad: Papelera (borrado lógico, ~1 día, D16) y entrar en la web con el móvil por QR al estilo WhatsApp Web, con sesiones revocables (~2–3 días, D17).
+  - Documentación: `docs/memoria/diseno-interfaz.md` (motivación, sistema visual, navegación, inventario, viabilidad, plan por fases y cómo evaluarlo), `docs/diseno/` (HTML autónomo y captura PNG de cada pantalla), RF-04–06, RF-24–27, RNF-12–13, CU-5 y CU-6 en requisitos, y D15–D17 en decisiones.
+  - **Siguiente:** que el autor revise los bocetos y saque capturas de la interfaz actual; después, fase 1 del rediseño (fichas de diseño y componentes).
+- **2026-12-07** · Capturas de la interfaz actual antes del rediseño, en `docs/capturas/` (29 PNG): todas las pantallas (acceso, registro, inicio y menú de cuenta, audio, foto, procesando, biblioteca vacía y con una partitura, exportar, editor y prueba del editor) en ordenador (1440 × 900) y en móvil (390 × 844), con una cuenta de prueba y una conversión real. Se ven fallos que el rediseño debe corregir: el enlace del registro se corta en el móvil y la pantalla de foto se desborda en horizontal.
+  - **Siguiente:** fase 1 del rediseño (fichas de diseño y componentes).

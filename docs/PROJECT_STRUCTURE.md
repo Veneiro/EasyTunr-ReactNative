@@ -70,6 +70,10 @@ EasyTunr-ReactNative/
 ├── docker-compose.yml          # MongoDB 7 + backend (docker-compose.gpu.yml para NVIDIA)
 ├── wsl-up.sh / wsl-down.sh / wsl-logs.sh / wsl-setup-gpu.sh
 └── docs/
+    ├── TFG_PLANNING.md         # Planning, decisiones y registro de progreso
+    ├── memoria/                # Material para la memoria (requisitos, arquitectura, decisiones, experimentos, diseño de la interfaz)
+    ├── diseno/                 # Bocetos del rediseño: HTML autónomo y captura PNG de cada pantalla
+    └── capturas/               # Capturas de la interfaz actual (antes del rediseño), en ordenador y en móvil
 ```
 
 ## Convenciones

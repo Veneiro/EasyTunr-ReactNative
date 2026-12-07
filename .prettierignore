@@ -8,3 +8,4 @@ web-build/
 package-lock.json
 *.md
 .vscode/
+docs/diseno/

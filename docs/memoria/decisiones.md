@@ -202,3 +202,33 @@
 - **Decisión:** la tercera. `GET /sheets/<key>/export/<formato>` exporta la versión vigente al vuelo (no se guarda nada) con `services/score_export.py`: Verovio maqueta en A4 y dibuja cada página en SVG, CairoSVG la pasa a PDF y pypdfium2 junta las páginas. En web el archivo se descarga; en el móvil se guarda en la caché y se abre el menú de compartir (`expo-sharing`).
 - **Motivo:** el PDF se parece a lo que el usuario ve al corregir, funciona igual en web y en el móvil y desde la biblioteca sin abrir el editor, y se prueba con pytest. Tarda ~0,5 s una página y ~1 s una partitura de piano de 25 compases.
 - **Consecuencias:** la imagen necesita `libcairo2` y la fuente musical Leipzig instalada en el sistema: Verovio escribe con ella la figura de las indicaciones de tempo y solo la trae incrustada en CSS, que Cairo no lee (sin ella sale un cuadrado). Se exporta lo guardado: si el editor tiene cambios sin guardar, avisa antes. `expo-sharing` es un módulo nativo: hay que regenerar el development build.
+
+<a id="d15"></a>
+## D15 · Rediseño de la interfaz: sistema visual común y navegación adaptable
+- **Fecha:** 7 dic 2026 · **Estado:** decidida; bocetos hechos, implementación pendiente.
+- **Contexto:** la interfaz creció pantalla a pantalla. Usa la misma maqueta en el móvil y en el ordenador (un panel centrado sobre un degradado), navega con iconos sin texto en la cabecera, usa emojis como iconos, y algunos colores de estado no llegan al contraste mínimo (problemas detallados en [diseno-interfaz.md §1](diseno-interfaz.md#1-motivación)).
+- **Alternativas:**
+  - Retocar los estilos pantalla a pantalla: más rápido, pero no arregla la navegación ni el uso en pantalla ancha.
+  - Adoptar a fondo una librería de componentes (react-native-paper, que ya está instalada, con Material 3): aspecto coherente pero genérico, y no resuelve la maqueta de escritorio.
+  - **Sistema visual propio y ligero** (fichas de diseño en `theme.js` y una docena de componentes) con dos maquetas: barra inferior en el móvil y menú lateral en pantalla ancha.
+- **Decisión:** la tercera. Se mantiene la paleta violeta del proyecto, más sobria (primario `#6D4AF0`, fondos casi blancos, sin degradados), con colores de estado accesibles. No se quita ninguna sección: Audio vuelve a la navegación principal aunque no se amplíe ([D2](#d2)), y la prueba del editor sigue disponible en desarrollo. Antes de implementar nada se dibujaron todas las pantallas (23, más el sistema visual) en [docs/diseno/](../diseno/README.md).
+- **Motivo:** responde a cómo se usa la app (el móvil captura, el ordenador corrige, D1); contraste AA medido en todos los colores de texto; las fases de implementación son independientes, así que se puede parar en cualquiera (plan en [diseno-interfaz.md §8](diseno-interfaz.md#8-plan-de-implementación)).
+- **Consecuencias:** una dependencia nueva (`@react-navigation/bottom-tabs`) y las fuentes (`@expo-google-fonts`). Los iconos pasan a Material Design Icons *outline*, que ya están instalados. El editor solo cambia de colores. Para la memoria hay que guardar capturas de la interfaz actual *antes* de cambiarla.
+
+<a id="d16"></a>
+## D16 · Papelera con borrado lógico
+- **Fecha:** 7 dic 2026 · **Estado:** propuesta (RF-24); se implementa si da tiempo.
+- **Contexto:** hoy `DELETE /sheets/<key>` quita la partitura y borra sus archivos en el acto, sin vuelta atrás, y las versiones corregidas cuestan trabajo.
+- **Alternativas:** mover los archivos a una carpeta de papelera; **marcar la partitura con `deleted_at`** sin mover nada.
+- **Decisión propuesta:** marcar con `deleted_at`. La purga a los 30 días se hace al listar y al arrancar el servidor, porque el índice TTL de Mongo (el que caduca las tareas, D4) solo elimina documentos enteros y las partituras están embebidas en el usuario.
+- **Motivo:** es el cambio más pequeño: no se tocan los archivos ni las rutas de descarga, y restaurar es quitar un campo. Detalle de la API en [diseno-interfaz.md §6.1](diseno-interfaz.md#61-papelera-rf-24--coste-bajo-1-día).
+- **Consecuencias:** el disco no se libera hasta la purga. Todas las rutas de una partitura deben ignorar las borradas (un único punto: `_find_sheet_by_key`).
+
+<a id="d17"></a>
+## D17 · Entrar en la web con el móvil mediante un código QR
+- **Fecha:** 7 dic 2026 · **Estado:** propuesta (RF-04, RF-05); se implementa si da tiempo.
+- **Contexto:** la cuenta se abre en el móvil, que es el dispositivo principal; en el ordenador hay que volver a escribir la contraseña. Los bocetos plantearon primero «vincular» el móvil y el ordenador, pero con la misma cuenta lo escaneado ya aparece en la biblioteca web, así que vincular no aportaba nada.
+- **Alternativas:** un enlace mágico por correo (no hay envío de correo en el proyecto); **QR al estilo de WhatsApp Web**: la web sin sesión enseña un código, el móvil con sesión lo aprueba.
+- **Decisión propuesta:** QR de un solo uso que caduca a los 2 minutos, guardado en Mongo con índice TTL como las tareas. La web consulta su estado (el mismo *polling* que las conversiones) y recibe el token cuando el móvil confirma. Para poder listar y cerrar sesiones se registra cada sesión y se añade `token_in_blocklist_loader`, que hoy no existe.
+- **Motivo:** no necesita servicios externos ni tocar la arquitectura; mejora además la seguridad (hoy un token no se puede revocar). Riesgo conocido: *QRLjacking*, mitigado con confirmación explícita en el móvil enseñando qué navegador pide acceso, caducidad corta y límite de intentos. Detalle en [diseno-interfaz.md §6.2](diseno-interfaz.md#62-entrar-en-el-ordenador-con-el-móvil-rf-04-y-sesiones-abiertas-rf-05--coste-medio-23-días).
+- **Consecuencias:** `expo-camera` para leer el QR (development build, que ya hace falta por D7) y `qrcode` en la web.
