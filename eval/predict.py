@@ -66,6 +66,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--name", required=True, help="nombre de la ejecución (carpeta en results/)")
     parser.add_argument("--engine", help="motor (copisteria o clarity); por defecto, OMR_ENGINE")
+    parser.add_argument("--preprocess", action="store_true", help="corregir las fotos con OpenCV antes del OMR")
     parser.add_argument("--dataset", type=Path, default=HERE / "dataset")
     parser.add_argument("--results", type=Path, default=HERE / "results")
     parser.add_argument("--only", nargs="*", help="solo estas páginas (ids)")
@@ -87,6 +88,7 @@ def main():
             "engine": engine.name,
             "detector": os.getenv("OMR_COPISTERIA_DETECTOR") if engine.name == "copisteria" else None,
             "device": os.getenv("OMR_DEVICE", "auto"),
+            "preprocess": args.preprocess,
         }
     )
 
@@ -111,7 +113,9 @@ def main():
             shutil.copy(image, source)
             started = time.perf_counter()
             try:
-                fields = convert_image_to_musicxml(str(source), str(Path(tmp) / "out"), engine)
+                fields = convert_image_to_musicxml(
+                    str(source), str(Path(tmp) / "out"), engine, preprocess=args.preprocess
+                )
                 seconds = time.perf_counter() - started
                 produced = Path(tmp) / "out" / fields["musicxml"]
                 shutil.move(produced, out / f"{page_id}{produced.suffix}")

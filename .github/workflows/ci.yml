@@ -43,13 +43,13 @@ jobs:
           python-version: "3.12" # la misma que en server/Dockerfile
           cache: pip
           cache-dependency-path: server/requirements*.txt
-      - name: Instalar Cairo (exportación a PDF)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libcairo2
+      - name: Instalar Cairo (exportación a PDF) y OpenGL (OpenCV)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libcairo2 libgl1 libglib2.0-0
       # Los modelos OMR no se ejecutan (las pruebas usan un motor falso), así que
       # se dejan fuera sus dependencias, que ocupan varios GB.
       - name: Instalar dependencias sin las de los modelos OMR
         run: |
-          grep -vE '^(torch|torchvision|ultralytics|opencv-python|timm|safetensors|huggingface_hub|PyYAML)[<>=]' \
+          grep -vE '^(torch|torchvision|ultralytics|timm|safetensors|huggingface_hub|PyYAML)[<>=]' \
             requirements.txt > "$RUNNER_TEMP/requirements-ci.txt"
           pip install -r "$RUNNER_TEMP/requirements-ci.txt" -r requirements-dev.txt
       - run: ruff check .

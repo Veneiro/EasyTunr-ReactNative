@@ -12,6 +12,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from omr import OMRError
 from services import ConversionError
+from services.image_preprocess import preprocess_photo
 from services.score_merge import merge_confidence, merge_musicxml
 from services.scores import read_musicxml
 from services.storage import remove_quietly
@@ -34,7 +35,7 @@ def is_allowed_file(filename):
     return extension in ALLOWED_EXTENSIONS
 
 
-def convert_image_to_musicxml(source_path, conversions_folder, engine, on_progress=None):
+def convert_image_to_musicxml(source_path, conversions_folder, engine, on_progress=None, preprocess=False):
     """Transcribe ``source_path`` con el motor OMR ``engine`` y guarda el resultado en ``conversions_folder``.
 
     ``source_path`` es una imagen, un PDF o una lista de imágenes (las páginas de
@@ -43,20 +44,24 @@ def convert_image_to_musicxml(source_path, conversions_folder, engine, on_progre
     (``_convert_pages``). El archivo de entrada se conserva para poder mostrarlo
     junto a la partitura.
 
+    Con ``preprocess`` las fotos se corrigen antes (perspectiva, inclinación y
+    luz, ver ``image_preprocess``); los PDF no. Se guarda la imagen corregida,
+    porque las cajas de los compases que da el motor se refieren a ella.
+
     ``on_progress(hechas, total)`` se llama antes de cada página.
     Devuelve los campos de la partitura que se guardan en MongoDB.
     """
     os.makedirs(conversions_folder, exist_ok=True)
     if isinstance(source_path, list | tuple):
         if len(source_path) > 1:
-            return _convert_photos(list(source_path), conversions_folder, engine, on_progress)
+            return _convert_photos(list(source_path), conversions_folder, engine, on_progress, preprocess)
         source_path = source_path[0]
     if source_path.lower().endswith(".pdf"):
         base = os.path.splitext(os.path.basename(source_path))[0]
         pages = _render_pdf_pages(source_path, conversions_folder, base)
         return _convert_pages(pages, conversions_folder, engine, base, os.path.basename(source_path), on_progress)
 
-    input_path = _normalize_image(source_path)
+    input_path, steps = _normalize_image(source_path, preprocess)
     base = os.path.splitext(os.path.basename(input_path))[0]
     try:
         result = engine.transcribe(input_path)
@@ -74,10 +79,10 @@ def convert_image_to_musicxml(source_path, conversions_folder, engine, on_progre
         extras[key] = f"{base}.{key}{os.path.splitext(path)[1]}"
         os.replace(path, os.path.join(conversions_folder, extras[key]))
 
-    return _finish(conversions_folder, engine, base, os.path.basename(input_path), musicxml_file, extras)
+    return _finish(conversions_folder, engine, base, os.path.basename(input_path), musicxml_file, extras, [steps])
 
 
-def _convert_photos(paths, conversions_folder, engine, on_progress):
+def _convert_photos(paths, conversions_folder, engine, on_progress, preprocess):
     """Varias fotos como páginas de una partitura (p. ej. un escaneo de varias páginas).
 
     La primera foto normalizada se queda en ``uploads/`` como archivo original
@@ -86,10 +91,12 @@ def _convert_photos(paths, conversions_folder, engine, on_progress):
     if len(paths) > MAX_PAGES:
         remove_quietly(*paths)
         raise ConversionError(f"Has subido {len(paths)} páginas; como máximo se convierten {MAX_PAGES}.")
-    normalized = []
+    normalized, steps = [], []
     try:
         for path in paths:
-            normalized.append(_normalize_image(path))
+            png_path, page_steps = _normalize_image(path, preprocess)
+            normalized.append(png_path)
+            steps.append(page_steps)
     except ConversionError:
         remove_quietly(*normalized, *paths)
         raise
@@ -101,13 +108,14 @@ def _convert_photos(paths, conversions_folder, engine, on_progress):
         pages.append(name)
     remove_quietly(*normalized[1:])
     try:
-        return _convert_pages(pages, conversions_folder, engine, base, os.path.basename(normalized[0]), on_progress)
+        source = os.path.basename(normalized[0])
+        return _convert_pages(pages, conversions_folder, engine, base, source, on_progress, steps)
     except Exception:
         remove_quietly(normalized[0])
         raise
 
 
-def _convert_pages(images, conversions_folder, engine, base, source, on_progress):
+def _convert_pages(images, conversions_folder, engine, base, source, on_progress, steps=None):
     """Transcribe página a página (``images``, en ``conversions_folder``) y une el resultado.
 
     Las páginas que el motor no puede leer (una portada, una página en blanco)
@@ -158,7 +166,7 @@ def _convert_pages(images, conversions_folder, engine, base, source, on_progress
     extras["pages"] = pages
     if skipped:
         extras["skipped_pages"] = skipped
-    return _finish(conversions_folder, engine, base, source, musicxml_file, extras)
+    return _finish(conversions_folder, engine, base, source, musicxml_file, extras, steps)
 
 
 def _render_pdf_pages(pdf_path, folder, base):
@@ -184,14 +192,18 @@ def _render_pdf_pages(pdf_path, folder, base):
         pdf.close()
 
 
-def _finish(conversions_folder, engine, base, source, musicxml_file, extras):
-    """Escribe ``<base>.omr.json`` (metadatos de la conversión) y devuelve los campos de la partitura."""
+def _finish(conversions_folder, engine, base, source, musicxml_file, extras, steps=None):
+    """Escribe ``<base>.omr.json`` (metadatos de la conversión) y devuelve los campos de la partitura.
+
+    ``steps`` son los pasos de preprocesado de cada foto subida (``None`` con un PDF).
+    """
     omr_file = f"{base}.omr.json"
     metadata = {
         "engine": engine.name,
         "source": source,
         "musicxml": musicxml_file,
         **extras,
+        "preprocessing": steps,
         "created_at": datetime.now(UTC).isoformat(),
     }
     with open(os.path.join(conversions_folder, omr_file), "w", encoding="utf-8") as file:
@@ -224,10 +236,11 @@ def _write_json(folder, name, data):
     return name
 
 
-def _normalize_image(image_path):
+def _normalize_image(image_path, preprocess=False):
     """Aplica la rotación EXIF de las fotos de móvil, limita el tamaño y guarda como PNG.
 
-    Devuelve la ruta del PNG resultante (el original se borra si era otro archivo).
+    Con ``preprocess`` corrige además la foto, antes de reducirla. Devuelve la ruta
+    del PNG (el original se borra si era otro archivo) y los pasos aplicados.
     """
     try:
         with Image.open(image_path) as image:
@@ -236,6 +249,10 @@ def _normalize_image(image_path):
         remove_quietly(image_path)
         raise ConversionError("Formato de imagen no soportado. Usa una imagen JPG o PNG.") from error
 
+    steps = []
+    if preprocess:
+        normalized, steps = preprocess_photo(normalized)
+        logger.info("Preprocesado de %s: %s", os.path.basename(image_path), ", ".join(steps) or "sin cambios")
     if max(normalized.size) > MAX_IMAGE_SIDE:
         normalized.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), Image.Resampling.LANCZOS)
 
@@ -243,7 +260,7 @@ def _normalize_image(image_path):
     normalized.save(png_path)
     if png_path != image_path:
         remove_quietly(image_path)
-    return png_path
+    return png_path, steps
 
 
 def _is_compressed_musicxml(path):

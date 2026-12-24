@@ -57,6 +57,7 @@ EasyTunr-ReactNative/
 │   │   ├── score_merge.py      #   Unión de las páginas en una partitura (MusicXML y confianza)
 │   │   ├── scores.py           #   Lectura del MusicXML y versiones corregidas
 │   │   ├── score_export.py     #   Exportación a MusicXML, MIDI y PDF (Verovio + CairoSVG)
+│   │   ├── image_preprocess.py #   Corrección de fotos con OpenCV (perspectiva, inclinación, luz)
 │   │   ├── audio_conversion.py #   Audio → MusicXML (pYIN)
 │   │   ├── tasks.py            #   Estado de las conversiones en segundo plano (MongoDB)
 │   │   ├── users.py            #   Usuarios y partituras en MongoDB

@@ -33,6 +33,8 @@ services:
       OMR_ENGINE: ${OMR_ENGINE:-copisteria}
       # Detector de copisteria: 2m (más rápido) o 28m.
       OMR_COPISTERIA_DETECTOR: ${OMR_COPISTERIA_DETECTOR:-2m}
+      # Corregir perspectiva, inclinación y luz de las fotos antes del OMR.
+      OMR_PREPROCESS: ${OMR_PREPROCESS:-false}
       OMR_CLARITY_REPO_PATH: ${OMR_CLARITY_REPO_PATH:-/app/clarity}
       OMR_CLARITY_PYTHON: ${OMR_CLARITY_PYTHON:-python}
       OMR_CLARITY_FAST: ${OMR_CLARITY_FAST:-true}

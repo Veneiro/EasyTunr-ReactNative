@@ -261,6 +261,18 @@
   - Copiar y pegar es por compás entero (no hay selección de rangos).
   - Fuera por ahora: grupos anidados, voces nuevas y letra.
 
+<a id="d21"></a>
+## D21 · Preprocesado de fotos con OpenCV, en pasos que solo actúan si hace falta
+- **Fecha:** 24 dic 2026 · **Estado:** implementado (RF-15), apagado por defecto hasta tener los resultados de E5.
+- **Contexto:** el escáner del móvil (D7) ya entrega la hoja recortada y de frente, pero las fotos de la galería o subidas desde la web llegan con mesa, perspectiva, inclinación y sombras. Los motores OMR se entrenaron con escaneos.
+- **Alternativas:** aplicar siempre el mismo tratamiento (binarizar incluido), que puede estropear una imagen buena; un modelo que enderece hojas curvadas, otra dependencia pesada; **tres pasos clásicos independientes, cada uno con su comprobación**.
+- **Decisión:** la tercera, en `services/image_preprocess.py`: recortar la hoja y corregir la perspectiva, enderezar según la inclinación de los pentagramas (Hough) e igualar la luz dividiendo por el fondo del papel. Una imagen que ya está bien sale idéntica. Se activa con `OMR_PREPROCESS` en el servidor y con `--preprocess` en `eval/predict.py`, para el A/B.
+- **Motivo:** recortar de más es peor que no recortar. En la primera versión, una sombra lateral se tomaba por el borde de la hoja y el recorte se llevaba las claves. Ahora se prueban varios umbrales y solo se acepta un cuadrilátero con un salto de brillo real en sus cuatro lados y con las esquinas dentro de la foto.
+- **Consecuencias:**
+  - Se guarda la imagen corregida y no la foto original, porque las cajas de los compases que da el motor se refieren a ella. Los pasos aplicados quedan en `<base>.omr.json` (`preprocessing`).
+  - La tinta muy desvaída también se aclara al igualar la luz: es lo primero que hay que mirar en E5.
+  - No corrige hojas curvadas ni giros de 90°, y los PDF no se tocan.
+
 <a id="d16"></a>
 ## D16 · Papelera con borrado lógico
 - **Fecha:** 7 dic 2026 · **Estado:** propuesta (RF-24); se implementa si da tiempo.

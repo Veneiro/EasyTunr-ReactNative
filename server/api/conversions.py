@@ -42,7 +42,12 @@ def upload_photo():
         uploads=photos,
         default_extension=".jpg",
         display_name=(request.form.get("name") or "").strip() or photos[0].filename,
-        convert=functools.partial(convert_image_to_musicxml, conversions_folder=conversions_folder, engine=omr_engine),
+        convert=functools.partial(
+            convert_image_to_musicxml,
+            conversions_folder=conversions_folder,
+            engine=omr_engine,
+            preprocess=current_app.config["OMR_PREPROCESS"],
+        ),
         processing_message="Detectando pentagramas y transcribiendo notas (puede tardar unos minutos)...",
         reports_pages=True,
     )
