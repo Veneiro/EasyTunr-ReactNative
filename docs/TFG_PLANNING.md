@@ -168,7 +168,7 @@
 - [ ] Preprocesado OpenCV en el servidor (fotos de galería/web), activable con flag para el A/B.
 - [x] Imagen original al lado del editor con resaltado del compás (si da tiempo).
 - [ ] Pruebas backend (pytest: auth, sheets, conversión con OMR simulado) *(empezadas: tareas, unión de páginas, conversión de PDF con un motor falso y exportación, 36 pruebas)* y de extremo a extremo en web (Playwright): login → subir → convertir → editar → exportar.
-- [ ] CI con GitHub Actions (lint + pytest + jest).
+- [ ] CI con GitHub Actions (lint + pytest + jest). *(24 dic: `.github/workflows/ci.yml` escrito y sus pasos probados en local; falta verla en verde en GitHub)*
 
 ### Semana H · 19 – 25 ene — Evaluación
 - [ ] Experimento A/B de precisión: foto sin tratar / escáner de documentos / preprocesado OpenCV (por condición: plana / inclinada / poca luz / curvada), para cada motor (Clarity, copisteria).
@@ -344,6 +344,7 @@ Actividad reciente y notificaciones del rediseño → entrar con el móvil (D17)
   - **Siguiente:** probarlo en el móvil real con una conversión con tresillos; quedan fuera voces nuevas, letra y selección de rangos.
 - **2026-12-24** · Editor: silencios de relleno del OMR a la vista (remate de lo que quedó a medias el 7 dic; el editor no llegaba a abrirse por constantes e imports sin definir):
   - Los huecos que deja el OMR (`<forward>` y silencios ocultos) se dibujan **en gris**, se pueden seleccionar y se borran con Supr; el aviso de duración ofrece «Quitar relleno». Se guardan como silencios invisibles.
-  - **Pruebas:** Jest de 240 a 246 (`scorePadding.test.js`). En Chromium sin cabeza: abrir, borrar el relleno, deshacer y «Quitar relleno», sin errores de consola.
+  - **Pruebas:** Jest de 240 a 246 (`scorePadding.test.js`). En Chromium sin cabeza: abrir, borrar el relleno, deshacer y «Quitar relleno», sin errores de consola. Backend: 50 con pytest; se corrigen 4 de `test_tasks.py` que usaban una fecha fija y fallaban al pasar la caducidad de 7 días.
+  - **CI** (`.github/workflows/ci.yml`): en cada push y pull request, tres trabajos: frontend (ESLint, Prettier, Jest), backend (Ruff, pytest, sin las dependencias de los modelos OMR) y evaluación (Ruff, pytest). Probada en local sobre una copia limpia del repositorio.
   - Retirada la pantalla temporal «Prueba del editor», que dependía de archivos que no están en git.
-  - **Siguiente:** montar la CI, probar en el móvil real, hacer las fotos de la evaluación (E4/E5) y el preprocesado con OpenCV.
+  - **Siguiente:** ver la CI en verde, probar en el móvil real, hacer las fotos de la evaluación (E4/E5) y el preprocesado con OpenCV.

@@ -80,6 +80,7 @@ EasyTunr-ReactNative/
 │   ├── dataset/manifest.csv    #   páginas del conjunto (imágenes y referencias, fuera de git)
 │   └── tests/                  #   pruebas de las métricas (pytest)
 ├── android/ ios/               # Proyectos nativos (Expo prebuild)
+├── .github/workflows/ci.yml   # Integración continua: lint y pruebas en cada push
 ├── docker-compose.yml          # MongoDB 7 + backend (docker-compose.gpu.yml para NVIDIA)
 ├── wsl-up.sh / wsl-down.sh / wsl-logs.sh / wsl-setup-gpu.sh
 └── docs/

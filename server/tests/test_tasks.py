@@ -17,10 +17,11 @@ from services.tasks import (
 
 
 class Clock:
-    """Reloj controlable para comprobar las fechas sin depender de la hora real."""
+    """Reloj controlable para avanzar el tiempo a voluntad en las pruebas."""
 
     def __init__(self):
-        self.value = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
+        # Parte de la hora real: mongomock borra lo caducado (TTL) según el reloj del sistema.
+        self.value = datetime.now(UTC).replace(microsecond=0)
 
     def __call__(self):
         return self.value
