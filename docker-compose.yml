@@ -1,0 +1,62 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: easytunr-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+      args:
+        TORCH_INDEX: ${TORCH_INDEX:-cu126}
+    container_name: easytunr-server
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_URI: mongodb://mongo:27017/easytunr
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
+      # auto: usa la GPU si el contenedor la ve (docker-compose.gpu.yml), si no CPU.
+      OMR_DEVICE: ${OMR_DEVICE:-auto}
+      # Motor OMR: copisteria (rápido, cajas y confianza por símbolo) o clarity.
+      OMR_ENGINE: ${OMR_ENGINE:-copisteria}
+      # Detector de copisteria: 2m (más rápido) o 28m.
+      OMR_COPISTERIA_DETECTOR: ${OMR_COPISTERIA_DETECTOR:-2m}
+      OMR_CLARITY_REPO_PATH: ${OMR_CLARITY_REPO_PATH:-/app/clarity}
+      OMR_CLARITY_PYTHON: ${OMR_CLARITY_PYTHON:-python}
+      OMR_CLARITY_FAST: ${OMR_CLARITY_FAST:-true}
+      OMR_TIMEOUT_SECONDS: ${OMR_TIMEOUT_SECONDS:-1200}
+      PORT: ${PORT:-5000}
+    ports:
+      - "5000:5000"
+    volumes:
+      # Código montado para desarrollo (los cambios se ven al reiniciar el contenedor),
+      # incluidos server/uploads y server/clarity (pesos del modelo).
+      - ./server:/app
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    restart: unless-stopped
+
+volumes:
+  mongo_data:

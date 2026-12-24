@@ -1,205 +1,231 @@
-import React, { useState, useEffect, useRef } from "react";
+/**
+ * Raíz de la aplicación: fuentes, navegación y ciclo de vida de la sesión
+ * (comprobación inicial, renovación periódica del token y cierre por inactividad
+ * o caducidad).
+ *
+ * Navegación (D15): una pila con las pestañas principales y, encima, el editor a
+ * pantalla completa. Las pestañas se ven como barra inferior en el móvil y como
+ * menú lateral en pantalla ancha (screens/components/AppNavigation.js).
+ */
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, AppState, StyleSheet, View } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createStackNavigator } from "@react-navigation/stack";
-import { View, StyleSheet, ActivityIndicator } from "react-native";
-import { Appbar, Menu, Provider as PaperProvider } from "react-native-paper";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import HomeScreen from "./screens/HomeScreen";
-import AudioScreen from "./screens/AudioScreen";
-import ConversionsScreen from "./screens/ConversionsScreen";
-import PhotoConverter from "./screens/PhotoConverter";
-import LoginScreen from "./screens/LoginScreen";
-import RegisterScreen from "./screens/RegisterScreen";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { useFonts } from "expo-font";
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from "@expo-google-fonts/inter";
+import {
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from "@expo-google-fonts/plus-jakarta-sans";
+
+import AppNavigation from "./screens/components/AppNavigation";
+import useLayout from "./screens/components/ui/useLayout";
+import AccountScreen from "./screens/js/AccountScreen";
+import AudioScreen from "./screens/js/AudioScreen";
+import ConversionsScreen from "./screens/js/ConversionsScreen";
+import EditorScreen from "./screens/js/EditorScreen";
+import HomeScreen from "./screens/js/HomeScreen";
+import LoginScreen from "./screens/js/LoginScreen";
+import PhotoConverter from "./screens/js/PhotoConverter";
+import RegisterScreen from "./screens/js/RegisterScreen";
+import { colors } from "./screens/styles/theme";
+import {
+  clearAuthSession,
+  getAuthSession,
+  isSessionStale,
+  markAuthActivity,
+  onAuthSessionCleared,
+  refreshAuthSessionIfNeeded,
+} from "./lib/authSession";
+import { authFetch } from "./lib/http";
+import { SessionContext } from "./lib/session";
 
 const Stack = createStackNavigator();
+const Tabs = createBottomTabNavigator();
+
+const SESSION_CHECK_INTERVAL_MS = 60 * 1000;
+
+/** Recupera el email del usuario si hay una sesión guardada válida, o `null`. */
+async function fetchCurrentUserEmail() {
+  try {
+    const response = await authFetch("/user");
+    if (!response.ok) {
+      await clearAuthSession();
+      return null;
+    }
+    const data = await response.json();
+    return data.email;
+  } catch {
+    // Sin sesión, sesión caducada o servidor inaccesible: se muestra el login.
+    return null;
+  }
+}
+
+/** Cierra la sesión si caducó o el usuario estuvo inactivo; si no, renueva el token. */
+async function checkSession() {
+  const session = await getAuthSession();
+  if (!session.token) {
+    return;
+  }
+  if (isSessionStale(session)) {
+    await clearAuthSession();
+    return;
+  }
+  await refreshAuthSessionIfNeeded(false);
+}
+
+/** Pestañas principales. «Photo» es la nueva conversión (botón central / «Nueva conversión»). */
+function MainTabs() {
+  const { wide } = useLayout();
+  return (
+    <Tabs.Navigator
+      backBehavior="history"
+      tabBar={(props) => <AppNavigation {...props} />}
+      screenOptions={{ headerShown: false, tabBarPosition: wide ? "left" : "bottom" }}
+    >
+      <Tabs.Screen name="Home" component={HomeScreen} options={{ title: "Inicio" }} />
+      <Tabs.Screen
+        name="Conversions"
+        component={ConversionsScreen}
+        options={{ title: "Biblioteca" }}
+      />
+      <Tabs.Screen
+        name="Photo"
+        component={PhotoConverter}
+        options={{ title: "Nueva conversión" }}
+      />
+      <Tabs.Screen name="Audio" component={AudioScreen} options={{ title: "Audio a partitura" }} />
+      <Tabs.Screen name="Account" component={AccountScreen} options={{ title: "Cuenta" }} />
+    </Tabs.Navigator>
+  );
+}
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [menuVisible, setMenuVisible] = useState(false);
-  const navigationRef = useRef(null);
 
-  const fetchUser = async () => {
-    try {
-      const token = await AsyncStorage.getItem("token");
-      console.log("Token retrieved from AsyncStorage:", token); // Depuración
-      if (token) {
-        const response = await fetch("http://localhost:5000/user", {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        });
-        console.log("Fetch user response status:", response.status); // Depuración
-        if (response.ok) {
-          const data = await response.json();
-          console.log("User data:", data); // Depuración
-          setUser(data.email);
-        } else {
-          console.log("Invalid token, removing it");
-          await AsyncStorage.removeItem("token");
-          setUser(null);
-        }
-      } else {
-        console.log("No token found");
-        setUser(null);
-      }
-    } catch (error) {
-      console.error("Error al obtener el usuario:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchUser();
+  const handleActivity = useCallback(() => {
+    markAuthActivity().catch(() => {});
   }, []);
 
-  const handleLoginSuccess = (email) => {
-    console.log("Login success, setting user:", email); // Depuración
-    setUser(email);
-    navigationRef.current?.reset({
-      index: 0,
-      routes: [{ name: "Home" }],
+  // Sesión inicial.
+  useEffect(() => {
+    fetchCurrentUserEmail()
+      .then(setUser)
+      .finally(() => setLoading(false));
+  }, []);
+
+  // Cualquier cierre de sesión (logout, token caducado, 401...) vuelve al login.
+  useEffect(() => onAuthSessionCleared(() => setUser(null)), []);
+
+  // Comprobación periódica y al volver la app a primer plano.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        handleActivity();
+        checkSession();
+      }
     });
+    const timer = setInterval(checkSession, SESSION_CHECK_INTERVAL_MS);
+
+    return () => {
+      subscription.remove();
+      clearInterval(timer);
+    };
+  }, [handleActivity]);
+
+  const handleLoginSuccess = (email) => {
+    setUser(email);
+    handleActivity();
   };
 
-  const handleLogout = async () => {
-    try {
-      console.log("Logging out, removing token"); // Depuración
-      await AsyncStorage.removeItem("token");
-      setUser(null);
-      setMenuVisible(false);
-      navigationRef.current?.reset({
-        index: 0,
-        routes: [{ name: "Login" }],
-      });
-    } catch (error) {
-      console.error("Error al cerrar sesión:", error);
-    }
-  };
+  const session = useMemo(() => ({ email: user, signOut: clearAuthSession }), [user]);
 
-  const Header = ({ navigation }) => (
-    <Appbar.Header style={styles.header}>
-      <Appbar.Content
-        title="EasyTunr"
-        onPress={() => navigation.navigate("Home")}
-      />
-      {user && (
-        <>
-          <Appbar.Action
-            icon="microphone"
-            onPress={() => navigation.navigate("Audio")}
-          />
-          <Appbar.Action
-            icon="camera"
-            onPress={() => navigation.navigate("Photo")}
-          />
-          <Appbar.Action
-            icon="folder"
-            onPress={() => navigation.navigate("Conversions")}
-          />
-          <Menu
-            visible={menuVisible}
-            onDismiss={() => setMenuVisible(false)}
-            anchor={
-              <Appbar.Action
-                icon="account-circle"
-                color="white"
-                onPress={() => setMenuVisible(true)}
-              />
-            }
-          >
-            <Menu.Item title={`Hola, ${user}`} disabled />
-            <Menu.Item title="Cerrar Sesión" onPress={handleLogout} />
-          </Menu>
-        </>
-      )}
-    </Appbar.Header>
-  );
-
-  if (loading) {
+  // Si las fuentes no cargan se sigue con las del sistema.
+  if (loading || (!fontsLoaded && !fontError)) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#6200ee" />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
 
   return (
-    <PaperProvider>
-      <NavigationContainer
-        ref={navigationRef}
-        key={user ? "logged-in" : "logged-out"}
-      >
-        <Stack.Navigator
-          initialRouteName={user ? "Home" : "Login"}
-          screenOptions={({ navigation }) => ({
-            header: () => <Header navigation={navigation} />,
-            headerTitleAlign: "center",
-          })}
-        >
-          <Stack.Screen
-            name="Login"
-            children={(props) => (
-              <LoginScreen {...props} onLoginSuccess={handleLoginSuccess} />
-            )}
-          />
-          <Stack.Screen name="Register" component={RegisterScreen} />
-          <Stack.Screen name="Home" component={HomeScreen} />
-          <Stack.Screen name="Audio" component={AudioScreen} />
-          <Stack.Screen name="Photo" component={PhotoConverter} />
-          <Stack.Screen name="Conversions" component={ConversionsScreen} />
-        </Stack.Navigator>
-      </NavigationContainer>
-    </PaperProvider>
+    <GestureHandlerRootView
+      style={styles.root}
+      onTouchStart={handleActivity}
+      onMouseMove={handleActivity}
+    >
+      <SafeAreaProvider>
+        <SessionContext.Provider value={session}>
+          {/* Cambiar la key al iniciar/cerrar sesión reinicia la navegación en la pantalla adecuada. */}
+          <NavigationContainer
+            key={user ? "logged-in" : "logged-out"}
+            documentTitle={{
+              formatter: (options) => (options?.title ? `${options.title} · EasyTunr` : "EasyTunr"),
+            }}
+          >
+            {/* cardStyle flex: 1 limita cada pantalla a la altura de la ventana; sin él, en web
+                la pila deja crecer la pantalla con su contenido (el editor con la partitura). */}
+            <Stack.Navigator
+              screenOptions={{
+                headerShown: false,
+                cardStyle: { flex: 1, backgroundColor: colors.bg },
+              }}
+            >
+              {user ? (
+                <>
+                  <Stack.Screen name="Main" component={MainTabs} />
+                  <Stack.Screen
+                    name="Editor"
+                    component={EditorScreen}
+                    options={{ title: "Editor" }}
+                  />
+                </>
+              ) : (
+                <>
+                  <Stack.Screen name="Login" options={{ title: "Iniciar sesión" }}>
+                    {(props) => <LoginScreen {...props} onLoginSuccess={handleLoginSuccess} />}
+                  </Stack.Screen>
+                  <Stack.Screen
+                    name="Register"
+                    component={RegisterScreen}
+                    options={{ title: "Crear cuenta" }}
+                  />
+                </>
+              )}
+            </Stack.Navigator>
+          </NavigationContainer>
+        </SessionContext.Provider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  headerContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 15,
-    backgroundColor: "#6200ee",
-    height: 60,
-  },
-  headerTitle: {
-    color: "white",
-    fontSize: 20,
-    fontWeight: "bold",
-  },
-  userContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 5,
-    backgroundColor: "#ffffff20",
-    borderRadius: 5,
-  },
-  userName: {
-    color: "white",
-    fontSize: 16,
-    marginRight: 10,
-  },
-  userButtonText: {
-    fontSize: 18,
-    color: "white",
-  },
-  menuContainer: {
+  root: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  menuItem: {
-    fontSize: 18,
-    marginVertical: 10,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    backgroundColor: colors.bg,
   },
 });

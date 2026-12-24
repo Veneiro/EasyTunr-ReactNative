@@ -1,0 +1,6 @@
+id,source,condition,piece,notes
+bach-coral-pdf-limpio,pdf,limpio,bach-coral,"J. S. Bach, Coral BWV 66.6: 10 compases (corpus de music21)"
+beethoven-chelo-pdf-limpio,pdf,limpio,beethoven-chelo,"Beethoven, Cuarteto op. 18 n.º 1, I · Chelo: 62 compases (corpus de music21)"
+joplin-piano-pdf-limpio,pdf,limpio,joplin-piano,"Scott Joplin, Maple Leaf Rag: 16 compases (corpus de music21)"
+mozart-violin-pdf-limpio,pdf,limpio,mozart-violin,"Mozart, Cuarteto K. 155, I · Violín I: 42 compases (corpus de music21)"
+schumann-piano-pdf-limpio,pdf,limpio,schumann-piano,"Clara Schumann, Polonesa op. 1 n.º 1: 16 compases (corpus de music21)"

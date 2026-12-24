@@ -3,6 +3,33 @@
     "name": "EasyTunr",
     "slug": "EasyTunr",
     "version": "1.0.0",
-    "newArchEnabled": true
+    "ios": {
+      "bundleIdentifier": "com.easytunr"
+    },
+    "android": {
+      "package": "com.easytunr"
+    },
+    "web": {
+      "favicon": "./assets/favicon-note.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "EasyTunr usa la cámara para fotografiar partituras y transcribirlas.",
+          "photosPermission": "EasyTunr accede a tus fotos para transcribir partituras."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "EasyTunr usa el micrófono para grabar melodías y transcribirlas."
+        }
+      ],
+      "expo-asset",
+      "@react-native-vector-icons/material-design-icons",
+      "react-native-document-scanner-plugin",
+      "expo-sharing"
+    ]
   }
 }

@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.log
+.env
+uploads/
+datasets/
+artifacts/
+train/
+clarity/
+*.pt
+*.pth
+*.onnx

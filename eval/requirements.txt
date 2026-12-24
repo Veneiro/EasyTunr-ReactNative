@@ -1,0 +1,4 @@
+# Dependencias de la evaluación (entorno aparte del servidor: musicdiff necesita
+# music21 >= 10.5 y el servidor usa music21 9). Python >= 3.12.
+musicdiff>=6.0,<7.0
+pytest>=8.0

@@ -1,0 +1,63 @@
+import { StyleSheet } from "react-native";
+
+import { colors, radius } from "./theme";
+
+export default StyleSheet.create({
+  hello: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 12 },
+  helloText: { flex: 1, gap: 2 },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shortcut: { borderRadius: radius.xl, padding: 16, gap: 12 },
+  shortcutPlain: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  shortcutPressed: { backgroundColor: colors.surfaceAlt },
+  shortcutPrimary: { backgroundColor: colors.primary },
+  shortcutPrimaryPressed: { backgroundColor: colors.primaryDark },
+  shortcutIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shortcutIconPrimary: { backgroundColor: "rgba(255, 255, 255, 0.18)" },
+  shortcutText: { gap: 4 },
+  hero: { padding: 22, borderRadius: radius.xxl, gap: 16 },
+  tiles: { flexDirection: "row", gap: 10 },
+  tile: { flex: 1, padding: 14, gap: 10 },
+  sectionHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+    minHeight: 40,
+  },
+  list: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    overflow: "hidden",
+  },
+  bareList: {
+    marginHorizontal: -20,
+    marginBottom: -20,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  spinner: { marginVertical: 24 },
+  wideShortcuts: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
+  wideShortcut: { flexGrow: 1, flexBasis: 240, padding: 20 },
+  wideColumns: { flexDirection: "row", flexWrap: "wrap", gap: 16, alignItems: "flex-start" },
+  wideMain: { flexGrow: 2, flexBasis: 440 },
+  wideSide: { flexGrow: 1, flexBasis: 320 },
+  cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  tip: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 16 },
+  tipText: { flexGrow: 1, flexShrink: 1, flexBasis: 280, gap: 2 },
+});

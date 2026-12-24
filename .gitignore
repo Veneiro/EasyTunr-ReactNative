@@ -30,10 +30,58 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
+!.env.example
+
+# Python
+.venv/
+server/.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+!/lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
 
 # typescript
 *.tsbuildinfo
 
-server/uploads
-login-registration-system/*
+# Project specific
+server/uploads/
+server/.env
+
+# Clarity-OMR: se versiona el código, no los pesos (se descargan de HuggingFace
+# clquwu/Clarity-OMR a server/clarity/info/ en la primera ejecución).
+server/clarity/info/
+server/clarity/*.safetensors
+server/clarity/*.pt
+server/clarity/output/
+server/clarity/uploads/
+
+# Carpetas nativas generadas por Expo (npx expo prebuild)
+/android
+/ios
+
+# Evaluación: las páginas y sus referencias pueden tener derechos de autor y pesan
+# (se guardan fuera de git); el manifiesto y el resumen de resultados sí van.
+eval/dataset/images/
+eval/dataset/gt/
+eval/results/*/
+.pytest_cache/
+.ruff_cache/
+eval/dataset/print/
+eval/dataset/references/
