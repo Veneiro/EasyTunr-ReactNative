@@ -41,7 +41,8 @@ export default function HomeScreen({ navigation }) {
       counts={countSheets(sheets)}
       recent={recentSheets(sheets, 5)}
       pending={recentSheets(
-        sheets.filter((sheet) => sheetStatus(sheet).key === "pending"),
+        // Por revisar: las que no se han abierto y las que aún tienen avisos.
+        sheets.filter((sheet) => ["pending", "reviewing"].includes(sheetStatus(sheet).key)),
         4
       )}
       canScan={isDocumentScannerAvailable}

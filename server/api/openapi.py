@@ -94,6 +94,33 @@ OPENAPI_SPEC = {
                         "items": {"$ref": "#/components/schemas/ScoreVersion"},
                     },
                     "created_at": {"type": "string"},
+                    "review": {"$ref": "#/components/schemas/Review"},
+                },
+            },
+            "Review": {
+                "type": "object",
+                "nullable": True,
+                "description": (
+                    "Estado de la revisión que calcula el editor: sin abrir (null) → «Sin revisar»; abierta con"
+                    " avisos → «En corrección»; sin avisos → «Corregida»"
+                ),
+                "properties": {
+                    "opened_at": {"type": "string", "format": "date-time"},
+                    "updated_at": {"type": "string", "format": "date-time"},
+                    "warnings": {"type": "integer", "description": "Avisos sin resolver en la versión guardada"},
+                    "dismissed": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Avisos descartados por el usuario, como «<compás>:<tipo>» (p. ej. «12:length»)",
+                    },
+                },
+            },
+            "ReviewUpdate": {
+                "type": "object",
+                "required": ["warnings"],
+                "properties": {
+                    "warnings": {"type": "integer", "minimum": 0},
+                    "dismissed": {"type": "array", "items": {"type": "string"}},
                 },
             },
             "ScoreVersion": {
@@ -126,6 +153,7 @@ OPENAPI_SPEC = {
                         "items": {"type": "string"},
                         "description": "Imágenes de las páginas, en orden (las cajas de confidence van en sus píxeles)",
                     },
+                    "review": {"$ref": "#/components/schemas/Review"},
                 },
             },
             "SheetList": {
@@ -270,7 +298,10 @@ OPENAPI_SPEC = {
         },
         "/sheets/{sheet_key}/musicxml": {
             "put": {
-                "summary": "Guardar el MusicXML corregido como versión nueva (no modifica la salida del OMR)",
+                "summary": (
+                    "Guardar el MusicXML corregido como versión nueva (no modifica la salida del OMR) y, si se"
+                    " manda, el estado de la revisión. Si el MusicXML no cambia, no se crea versión"
+                ),
                 "security": _AUTH,
                 "parameters": [_path_param("sheet_key")],
                 "requestBody": {
@@ -280,7 +311,10 @@ OPENAPI_SPEC = {
                             "schema": {
                                 "type": "object",
                                 "required": ["musicxml"],
-                                "properties": {"musicxml": {"type": "string"}},
+                                "properties": {
+                                    "musicxml": {"type": "string"},
+                                    "review": {"$ref": "#/components/schemas/ReviewUpdate"},
+                                },
                             }
                         }
                     },
@@ -288,6 +322,23 @@ OPENAPI_SPEC = {
                 "responses": {
                     "200": _response("Versión guardada", "ScoreVersion"),
                     "400": _response("MusicXML ausente o inválido", "Error"),
+                    "401": _ERROR_401,
+                    "404": _ERROR_404,
+                },
+            }
+        },
+        "/sheets/{sheet_key}/review": {
+            "put": {
+                "summary": "Apuntar el estado de la revisión (al abrir el editor)",
+                "security": _AUTH,
+                "parameters": [_path_param("sheet_key")],
+                "requestBody": {
+                    "required": True,
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReviewUpdate"}}},
+                },
+                "responses": {
+                    "200": _response("Revisión guardada", "Message"),
+                    "400": _response("Datos de la revisión inválidos", "Error"),
                     "401": _ERROR_401,
                     "404": _ERROR_404,
                 },

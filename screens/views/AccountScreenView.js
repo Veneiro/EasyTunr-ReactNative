@@ -62,7 +62,7 @@ export default function AccountScreenView({
   const { wide } = useLayout();
   const initial = (email || "?").charAt(0).toUpperCase();
   const summary = `${counts.total} ${counts.total === 1 ? "partitura" : "partituras"}${
-    counts.pending ? ` · ${counts.pending} sin revisar` : ""
+    counts.pending + counts.reviewing ? ` · ${counts.pending + counts.reviewing} por revisar` : ""
   }`;
 
   const profile = (

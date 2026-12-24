@@ -12,7 +12,7 @@
   3. Dejarlas en `eval/dataset/images/` como `<pieza>-<fuente>-<condición>.jpg` (p. ej. `bach-coral-escaner-curvada.jpg`), o pasárselas a Claude diciendo cuál es cuál.
   4. Con las fotos: `add_photos.py` → `predict.py` con cada motor (copisteria 2m, 28m y Clarity) → `evaluate.py`. Con los resultados se rellenan E4 y E5 en `docs/memoria/experimentos.md` y el capítulo de evaluación.
 - [ ] Consultar la normativa de TFG de la escuela: fechas de depósito y defensa, plantilla de la memoria y trámites con firma del tutor.
-- [ ] Probar en el móvil el editor nuevo (modo escritura de MuseScore, barras de unión, avisos de los compases corregidos).
+- [ ] Probar en el móvil el editor nuevo (modo escritura de MuseScore, barras de unión, avisos de los compases corregidos) y la revisión de avisos (panel «Avisos», ◀ ▶, «Ignorar», exportar con cambios sin guardar).
 - [x] **Capturas de la interfaz actual antes de empezar el rediseño** (web y móvil: acceso, inicio, foto, conversiones, editor, audio). Hacen falta para comparar antes y después en la memoria; después de la fase 1 ya no se podrán sacar sin volver atrás en git.
 - [x] Revisar los bocetos del rediseño ([docs/diseno/](diseno/README.md)). Papelera y acceso con QR quedan como propuestas para después.
 - [ ] **`npm install` en Windows** (entra `@react-navigation/bottom-tabs`, `expo-font` y las fuentes; sale `react-native-paper`) y probar el rediseño en la web y en el móvil. Hace falta regenerar el development build por `expo-font`.
@@ -88,6 +88,9 @@
 | D15 | Rediseño de la interfaz | Sistema visual propio (paleta violeta más sobria, contraste AA) y navegación adaptable: barra inferior en el móvil, menú lateral en pantalla ancha. No se quita ninguna sección. Bocetos de todas las pantallas en `docs/diseno/` | ✅ implementado (7 dic, fases 1–3) |
 | D16 | Papelera | Borrado lógico (`deleted_at`) y purga a los 30 días al listar y al arrancar | 💡 propuesta (7 dic) |
 | D17 | Entrar con el móvil | QR de un solo uso al estilo WhatsApp Web + sesiones registradas y revocables | 💡 propuesta (7 dic) |
+| D19 | Corregir lo que no son notas | Paletas como las de MuseScore 4 sobre el modelo propio (`scoreMarks.js`): dinámicas, articulaciones, barras, repeticiones, saltos, clave, armadura, compás, insertar/borrar compases; clave y armadura con «releer las notas» | ✅ implementado (7 dic) |
+| D20 | Agrupaciones de notas y lo que faltaba del editor | Grupos irregulares (convertir, agrupar lo que leyó el OMR, separar y fundir), barras de unión, notas de adorno, ornamentos, arpegio, textos y tempo, copiar/pegar y repetir compases (`scoreTuplets.js`, `scoreBeams.js`, `scoreClipboard.js`) | ✅ implementado (7 dic) |
+| D18 | Estado de revisión | Lo manda el editor (que calcula los avisos): sin abrir → «Sin revisar», con avisos → «En corrección», sin avisos → «Corregida»; los avisos falsos se pueden ignorar | ✅ implementado (7 dic) |
 
 ---
 
@@ -150,7 +153,7 @@
 - [ ] Medir la apertura del editor en una build de producción (la app escribe `[editor] abierto en … ms` en el log) → E2.
 - [x] Modelo interno editable sobre el DOM del MusicXML (ids propios por nota; Verovio no conserva los del MusicXML, se emparejan por compás/voz/orden). Optimización si hace falta: redibujar solo la página visible (en un móvil real una página tarda ~70 ms; solo pesa con partituras largas o móviles lentos).
 - [x] Selección de nota/silencio con ratón, teclado y toque, con los atajos de MuseScore (D12).
-- [ ] Insertar/borrar notas y silencios; alteraciones; armadura y compás. *(hecho todo salvo cambiar la armadura y el compás en mitad de la obra; el compás inicial ya se confirma)*
+- [x] Insertar/borrar notas y silencios; alteraciones; armadura y compás. *(7 dic: armadura, compás y clave en mitad de la obra desde las paletas, D19; tresillos y demás grupos irregulares, barras de unión, notas de adorno, ornamentos, texto, tempo y copiar/pegar compases, D20)*
 - [x] Deshacer/rehacer (patrón Command).
 - [x] Guardar versión en backend (`PUT /sheets/<key>/musicxml`, historial de versiones) **sin pisar la salida original del OMR** (hace falta para las métricas y para medir cuánto corrige el usuario).
 - [x] Exportar MusicXML / MIDI / PDF (en móvil, compartir). *(D14: desde la biblioteca y el editor)*
@@ -158,7 +161,7 @@
 - [ ] Memoria: capítulos de análisis y diseño.
 
 ### Semanas F–G · 9 – 18 ene — Móvil, preprocesado y calidad
-- [ ] Interfaz de revisión rápida en móvil (táctil) sobre el mismo editor.
+- [x] Interfaz de revisión rápida en móvil (táctil) sobre el mismo editor. *(7 dic: franja del aviso con arreglos rápidos y ◀ ▶, panel de avisos como hoja inferior, barra de figuras en una fila; falta probarla en un móvil real)*
 - [x] Rediseño de la interfaz, fases 1–3 de [diseno-interfaz.md §8](memoria/diseno-interfaz.md#8-plan-de-implementación): fichas de diseño y componentes, navegación adaptable y pantallas existentes. *(7 dic; detalle en §11)*
 - [ ] Rediseño, fase 4: renombrar, preferencias y refresco de la biblioteca. *(buscar y filtrar y los estados vacío y de error ya están)*
 - [ ] 💡 Papelera (D16, RF-24) y entrar en la web con el móvil (D17, RF-04/05).
@@ -316,3 +319,31 @@ Actividad reciente y notificaciones del rediseño → entrar con el móvil (D17)
   - **Pruebas:** Jest pasa de 147 a 179 (estado de las partituras, fechas relativas, búsqueda, contraseña, saludo y una prueba de que la ayuda de atajos coincide con el editor). Lint, Prettier y Ruff sin avisos.
   - **Capturas «después»** en `docs/capturas/despues/`, sacadas con Playwright sobre la web exportada y la API simulada.
   - **Siguiente:** `npm install` en Windows y probarlo en el móvil real (development build); después, la fase 4 que queda (renombrar, preferencias, refresco).
+- **2026-12-07** · Mejora general del editor para corregir deprisa antes de exportar (ideas de MuseScore 4 y de la hoja «Review Score Fixes» de Aria):
+  - **Revisión de avisos:** panel «Avisos» (columna a la derecha en pantalla ancha, hoja inferior en el móvil) con pestañas «Por resolver» e «Ignorados»; ◀ ▶ y F8 / Mayús+F8 recorren los avisos en orden; franja del aviso actual con arreglos rápidos («Unir con el siguiente» si la barra es dudosa, «Escribir notas» si falta duración) e «Ignorar», que pasa al siguiente.
+  - **Ignorar avisos falsos (D18):** cada aviso tiene una clave `<compás>:<tipo>`; ignorar y restaurar se deshacen como cualquier edición y se guardan con la partitura.
+  - **Estado en la biblioteca (D18):** «Sin revisar» (sin abrir), «En corrección · N avisos» y «Corregida» (sin avisos), con filtro y recuento nuevos y «Por revisar» en Inicio. Servidor: `review` en la partitura, `PUT /sheets/<key>/review` y `review` opcional al guardar (sin versión nueva si el MusicXML no cambia).
+  - **Manejo como MuseScore:** tocar el hueco de un compás lo selecciona (recuadro), ← → desde un compás seleccionado van a su primera nota, barra de estado abajo con la selección y el zoom (50–200 %, Ctrl+= / Ctrl+- / Ctrl+0, Ctrl+rueda; se recuerda), Ctrl+S guarda, botón «Hecho» para salir del modo escritura, y la partitura se vuelve a maquetar al cambiar el ancho.
+  - **Exportar desde el editor** guarda antes los cambios pendientes (se exporta lo que se ve) y avisa si quedan avisos.
+  - **Pruebas:** Jest 179 → 188 (lista de avisos e ignorados, comando de ignorar con deshacer, atajos nuevos, estados de la biblioteca); pytest 12 nuevas (`test_score_review.py`: versiones sin cambios y validación de la revisión). Recorrido completo en Chromium sin cabeza a 1280 px y 390 px (abrir → F8 → ignorar → guardar → deshacer → exportar → zoom), sin errores de consola.
+  - **Siguiente:** probarlo en el móvil real; RF-42/43 en la memoria (capítulo del editor) y medir en el estudio de usuarios cuántos avisos se ignoran (falsos positivos).
+- **2026-12-07** · Editor: corregir todo lo que no son notas (D19, RF-44), tomando como modelo las paletas de MuseScore 4 y lo que edita Aria:
+  - **`scoreMarks.js`** (modelo, sin dibujo): dinámicas y reguladores (cambiar de tipo, invertir, alargar al compás siguiente), staccato, staccatissimo, tenuto, acento, marcato, calderón, ligaduras de expresión, barras (doble, final, discontinua), repeticiones, casillas (se alargan aplicándolas en el compás siguiente), segno, coda, To Coda, Fine, D.C., D.C. al Fine, D.S., D.S. al Coda, cambios de clave, armadura y compás en mitad de la obra, e insertar o borrar compases en todas las partes.
+  - **Releer las notas** al cambiar clave o armadura, para cuando el OMR las leyó mal: se conserva la posición en el pentagrama y las alteraciones escritas, y cambian las alturas. Sin esa casilla, como MuseScore: las alturas se conservan.
+  - **Paletas** (botón «Paletas» o F9): a la derecha en pantalla ancha y debajo de la partitura en el móvil (antes, la hoja tapaba la partitura y no se podía tocar el compás de debajo). «En la selección» lista las marcas de la nota y del compás con ✕, «Invertir» y «Alargar». Tocar una dinámica, un texto o una casilla en la partitura abre sus marcas. Los avisos de «símbolos dudosos» llevan un acceso a las paletas.
+  - **Atajos de MuseScore:** S ligadura de expresión, Mayús+S/V/N/O staccato, acento, tenuto y marcato, < y > reguladores, Insert inserta un compás, y Ctrl+Supr con un compás seleccionado lo borra.
+  - **Pruebas:** Jest de 188 a 211 (18 de `scoreMarks`: dinámicas, reguladores, saltos, barras, repeticiones, casillas de varios compases, clave y armadura con y sin releer, compás, insertar y borrar, deshacer y firma de compás; y atajos). Recorrido en Chromium sin cabeza a 1280 px y 390 px: dinámica, staccato, ligadura y regulador por teclado, barra final, casilla, D.C. al Fine, clave de Fa releída, insertar y borrar compás, tocar una dinámica y quitarla, deshacer. Verovio dibuja todo y no hay errores de consola.
+  - **Siguiente:** probarlo en el móvil real con una conversión que tenga errores de dinámicas o repeticiones; después, tresillos (frecuentes en los errores del OMR).
+- **2026-12-07** · Editor: agrupaciones de notas y lo que faltaba para corregir sin salir a MuseScore (D20, RF-45, RF-46):
+  - **Grupos irregulares** (`scoreTuplets.js`): convertir una nota en dosillo, tresillo, cuatrillo, quintillo, seisillo, septillo, nonillo o una proporción a medida (Ctrl+2–9, como MuseScore; en modo escritura crea el grupo en el cursor con la figura elegida); **agrupar** 3/5/6/7 notas ya escritas (el error típico del OMR: tres corcheas sin tresillo hacen que el compás se pase); quitar el grupo fundiéndolo en una figura o **separarlo** (las notas vuelven a su duración normal). Las divisiones de la parte se multiplican cuando hace falta. Se puede escribir dentro de un grupo nota a nota (conserva figura y corchete) y Supr conserva el corchete.
+  - **Barras de unión** (`scoreBeams.js`): automática, empezar grupo, unir a la anterior y sin barra; las notas sueltas a propósito no las vuelve a unir la barra automática.
+  - **Notas de adorno** (acciaccatura con /, appoggiatura), **ornamentos** (trino, mordentes, grupetos, trémolo), arpegio, respiración y cesura.
+  - **Texto y tempo:** textos habituales (rit., a tempo, dolce, pizz.…) y libres, en la nota o al principio del compás; tempo con metrónomo, texto («Allegro») y `<sound tempo>`.
+  - **Copiar, pegar y repetir compases** (`scoreClipboard.js`; Ctrl+C, Ctrl+V, R).
+  - **Pruebas:** Jest de 211 a 240 (`scoreGroups.test.js`: grupos con reescalado de divisiones, agrupar arregla la duración del compás, fundir/separar, escribir y borrar dentro de un tresillo, barras, adornos, ornamentos, textos, tempo, copiar/pegar y deshacer/rehacer; y atajos). Recorrido en Chromium sin cabeza a 1280 px y 390 px: Ctrl+3, «Separar» y deshacer, trino, acciaccatura y Supr, rit., tempo, Ctrl+C/Ctrl+V y R, sin errores de consola.
+  - **Siguiente:** probarlo en el móvil real con una conversión con tresillos; quedan fuera voces nuevas, letra y selección de rangos.
+- **2026-12-24** · Editor: silencios de relleno del OMR a la vista (remate de lo que quedó a medias el 7 dic; el editor no llegaba a abrirse por constantes e imports sin definir):
+  - Los huecos que deja el OMR (`<forward>` y silencios ocultos) se dibujan **en gris**, se pueden seleccionar y se borran con Supr; el aviso de duración ofrece «Quitar relleno». Se guardan como silencios invisibles.
+  - **Pruebas:** Jest de 240 a 246 (`scorePadding.test.js`). En Chromium sin cabeza: abrir, borrar el relleno, deshacer y «Quitar relleno», sin errores de consola.
+  - Retirada la pantalla temporal «Prueba del editor», que dependía de archivos que no están en git.
+  - **Siguiente:** montar la CI, probar en el móvil real, hacer las fotos de la evaluación (E4/E5) y el preprocesado con OpenCV.

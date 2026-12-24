@@ -7,7 +7,20 @@
  * Diferencias con MuseScore:
  * - "Unir compases" no tiene atajo (en MuseScore tampoco lo tiene por defecto).
  * - Ctrl+Y también rehace (costumbre de otros programas).
- * - No hay selección de rangos (Mayús+←→) ni tresillos (Ctrl+2–9) por ahora.
+ * - F8 / Mayús+F8 van al aviso siguiente o anterior (como «siguiente problema»
+ *   en los editores de código); MuseScore no tiene avisos de OMR.
+ * - Las marcas usan los atajos de MuseScore: S ligadura de expresión, Mayús+S
+ *   staccato, Mayús+V acento, Mayús+N tenuto, Mayús+O marcato, < y >
+ *   reguladores, Insert inserta un compás antes, Ctrl+Supr con un compás
+ *   seleccionado lo borra y F9 abre las paletas.
+ * - Ctrl+S guarda una versión nueva y Ctrl+= / Ctrl+- / Ctrl+0 cambian el zoom
+ *   (en MuseScore, Ctrl++ y Ctrl+-).
+ * - Ctrl+2–9 convierte la nota en un grupo irregular (Ctrl+3 tresillo), como en
+ *   MuseScore; en Chrome algunos de esos atajos son del navegador (cambiar de
+ *   pestaña), así que también están en las paletas.
+ * - Ctrl+C / Ctrl+V copian y pegan el compás seleccionado (no hay selección de
+ *   rangos con Mayús+←→) y R lo repite en el siguiente.
+ * - / añade una acciaccatura delante de la nota.
  */
 
 /** Figura de cada tecla numérica (1 = semifusa … 7 = redonda), como en MuseScore. */
@@ -21,6 +34,9 @@ export const DURATION_KEYS = {
   7: "whole",
 };
 
+/** Articulación de cada tecla con Mayús, como en MuseScore. */
+const SHIFT_ARTICULATIONS = { s: "staccato", v: "accent", n: "tenuto", o: "strong-accent" };
+
 /** Alteración de cada tecla: - bemol, = becuadro, + sostenido. */
 const ACCIDENTAL_KEYS = { "-": -1, "=": 0, "+": 1 };
 
@@ -33,7 +49,10 @@ const ACCIDENTAL_KEYS = { "-": -1, "=": 0, "+": 1 };
  * pitch (±1 semitono), octave (±1), diatonic (±1 grado), chordNote (±1, nota
  * del acorde de arriba/abajo), move (±1), measure (±1), delete, deleteWithTime,
  * note ("A"–"G"), addToChord ("A"–"G"), interval (2–9), duration (figura),
- * rest, dot, accidental (-1/0/1), tie, respell, longer, shorter.
+ * rest, dot, accidental (-1/0/1), tie, respell, longer, shorter, save,
+ * zoom (1 más, -1 menos, 0 al 100 %), issue (±1, aviso siguiente/anterior),
+ * slur, articulation (staccato, accent…), hairpin (crescendo/diminuendo),
+ * insertMeasure, palettes, tuplet (2–9), copy, paste, repeat, grace.
  */
 export function keyAction(event) {
   const { key, code = "", shiftKey, altKey } = event;
@@ -45,6 +64,18 @@ export function keyAction(event) {
   if (mod && lower === "z") return [shiftKey ? "redo" : "undo"];
   if (mod && lower === "y") return ["redo"];
   if (mod && lower === "i") return ["toggleInsert"];
+  if (mod && lower === "s") return ["save"];
+  if (mod && (key === "+" || key === "=" || code === "NumpadAdd")) return ["zoom", 1];
+  if (mod && (key === "-" || code === "NumpadSubtract")) return ["zoom", -1];
+  if (mod && (key === "0" || code === "Digit0" || code === "Numpad0")) return ["zoom", 0];
+  // Ctrl+2–9: grupo irregular. Se mira `code` (con Mayús la tecla da otro carácter).
+  const ctrlDigit = mod && !altKey && /^(?:Digit|Numpad)([2-9])$/.exec(code)?.[1];
+  if (ctrlDigit) return ["tuplet", Number(ctrlDigit)];
+  if (mod && !shiftKey && lower === "c") return ["copy"];
+  if (mod && !shiftKey && lower === "v") return ["paste"];
+  if (key === "F8") return ["issue", shiftKey ? -1 : 1];
+  if (key === "F9") return ["palettes"];
+  if (key === "Insert") return ["insertMeasure"];
   if (vertical) {
     if (altKey && shiftKey) return ["diatonic", vertical];
     if (altKey) return ["chordNote", vertical];
@@ -60,7 +91,13 @@ export function keyAction(event) {
   if (altKey) return digit >= 2 ? ["interval", Number(digit)] : null;
 
   if (/^[a-g]$/.test(lower)) return [shiftKey ? "addToChord" : "note", lower.toUpperCase()];
+  if (shiftKey && SHIFT_ARTICULATIONS[lower]) return ["articulation", SHIFT_ARTICULATIONS[lower]];
+  if (lower === "s") return ["slur"];
+  if (key === "<") return ["hairpin", "crescendo"];
+  if (key === ">") return ["hairpin", "diminuendo"];
   if (lower === "n") return ["toggleInput"];
+  if (lower === "r" && !shiftKey) return ["repeat"];
+  if (key === "/") return ["grace"];
   if (lower === "t") return ["tie"];
   if (lower === "j") return ["respell"];
   if (shiftKey && lower === "w") return ["longer"];
@@ -111,6 +148,26 @@ export const EDITOR_SHORTCUTS = [
     action: "octave",
   },
   {
+    keys: ["Ctrl", "3"],
+    label: "Tresillo (Ctrl+2–9: otros grupos)",
+    example: { key: "3", code: "Digit3", ctrlKey: true },
+    action: "tuplet",
+  },
+  {
+    keys: ["Ctrl", "C"],
+    label: "Copiar el compás",
+    example: { key: "c", ctrlKey: true },
+    action: "copy",
+  },
+  {
+    keys: ["Ctrl", "V"],
+    label: "Pegar en el compás",
+    example: { key: "v", ctrlKey: true },
+    action: "paste",
+  },
+  { keys: ["R"], label: "Repetir el compás", example: { key: "r" }, action: "repeat" },
+  { keys: ["/"], label: "Acciaccatura", example: { key: "/" }, action: "grace" },
+  {
     keys: ["Supr"],
     label: "La nota pasa a silencio",
     example: { key: "Delete" },
@@ -118,4 +175,26 @@ export const EDITOR_SHORTCUTS = [
   },
   { keys: ["J"], label: "Enarmonía", example: { key: "j" }, action: "respell" },
   { keys: ["Ctrl", "Z"], label: "Deshacer", example: { key: "z", ctrlKey: true }, action: "undo" },
+  { keys: ["F8"], label: "Ir al siguiente aviso", example: { key: "F8" }, action: "issue" },
+  {
+    keys: ["F9"],
+    label: "Paletas (dinámicas, barras…)",
+    example: { key: "F9" },
+    action: "palettes",
+  },
+  { keys: ["S"], label: "Ligadura de expresión", example: { key: "s" }, action: "slur" },
+  {
+    keys: ["Mayús", "S"],
+    label: "Staccato",
+    example: { key: "S", shiftKey: true },
+    action: "articulation",
+  },
+  { keys: ["<", ">"], label: "Regulador", example: { key: "<" }, action: "hairpin" },
+  { keys: ["Ctrl", "S"], label: "Guardar", example: { key: "s", ctrlKey: true }, action: "save" },
+  {
+    keys: ["Ctrl", "+", "−"],
+    label: "Acercar o alejar",
+    example: { key: "+", ctrlKey: true },
+    action: "zoom",
+  },
 ];

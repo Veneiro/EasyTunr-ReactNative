@@ -191,6 +191,58 @@ export function measureCursor(xmlDoc, cursor, direction) {
   return { ...cursor, measure: cursor.measure + direction, onset: 0 };
 }
 
+/** Miembro de un grupo irregular que empieza justo en el cursor, o null. */
+function tupletSlot(resolved) {
+  const event = resolved.event;
+  return event &&
+    event.onset === resolved.units &&
+    event.el.tagName === "note" &&
+    child(event.el, "time-modification")
+    ? event
+    : null;
+}
+
+/**
+ * Eventos del grupo irregular que empieza en `events[index]`: los seguidos con
+ * proporción hasta la marca de final (o, sin marcas, hasta juntar `actual`).
+ */
+function tupletGroupFrom(events, index) {
+  const group = [];
+  const first = events[index]?.el;
+  const actual = Number(first?.querySelector("time-modification > actual-notes")?.textContent) || 1;
+  const marked = !!first?.querySelector(":scope > notations > tuplet");
+  for (let i = index; i < events.length; i++) {
+    const el = events[i].el;
+    if (el.tagName !== "note" || !child(el, "time-modification")) break;
+    if (i > index && el.querySelector(':scope > notations > tuplet[type="start"]')) break;
+    group.push(events[i]);
+    if (el.querySelector(':scope > notations > tuplet[type="stop"]')) break;
+    if (!marked && group.length >= actual) break;
+  }
+  return group;
+}
+
+/** Si los grupos irregulares que pisan los eventos `consumed` quedan pisados enteros. */
+function wholeTuplets(consumed, events) {
+  for (let i = 0; i < consumed.length; i++) {
+    const el = consumed[i].el;
+    if (el.tagName !== "note" || !child(el, "time-modification")) continue;
+    const index = events.indexOf(consumed[i]);
+    if (!isTupletStart(consumed[i], events)) return false;
+    const group = tupletGroupFrom(events, index);
+    if (!consumed.includes(group.at(-1))) return false;
+    i += group.length - 1;
+  }
+  return true;
+}
+
+/** Si el miembro `slot` es el primero de su grupo (insertar delante no rompe el grupo). */
+function isTupletStart(slot, events) {
+  if (slot.el.querySelector(':scope > notations > tuplet[type="start"]')) return true;
+  const previous = events[events.indexOf(slot) - 1];
+  return !previous || previous.el.tagName !== "note" || !child(previous.el, "time-modification");
+}
+
 /** Eventos que se pisan al escribir `units` divisiones desde el cursor, y cuánto ocupan. */
 function overwritten(resolved, units) {
   const consumed = [];
@@ -214,12 +266,31 @@ export function planWrite(xmlDoc, cursor, { type, dots = 0, insert = false }) {
   if (!(type in NOTE_TYPES)) return { reason: "Figura no admitida." };
   const quarters = dottedQuarters(type, dots);
   const factor = divisionsFactor(resolved.measure, quarters);
-  if (insert) return { rescale: factor > 1 };
-
+  const slot = tupletSlot(resolved);
+  if (insert) {
+    if (slot && !isTupletStart(slot, resolved.events)) {
+      return { reason: "No se puede insertar en medio de un grupo irregular." };
+    }
+    return { rescale: factor > 1 };
+  }
   const units = quarters * resolved.divisions;
+  // En un grupo irregular se escribe nota a nota, con la figura del grupo, salvo
+  // que la figura elegida ocupe el grupo entero desde su principio: entonces lo
+  // sustituye (como en MuseScore).
+  if (slot) {
+    const group = tupletGroupFrom(resolved.events, resolved.index);
+    const whole =
+      isTupletStart(slot, resolved.events) &&
+      units >= group.reduce((sum, e) => sum + e.duration, 0);
+    if (!whole) return { rescale: false, tuplet: true };
+  }
+
   const { consumed, total } = overwritten(resolved, units);
-  if (consumed.some((e) => e.el.tagName === "note" && child(e.el, "time-modification"))) {
-    return { reason: "Ahí hay un tresillo: por ahora no se puede escribir encima." };
+  if (!wholeTuplets(consumed, resolved.events)) {
+    return {
+      reason:
+        "La nota acabaría en medio de un grupo irregular: escribe dentro de él nota a nota o elige una figura que lo ocupe entero.",
+    };
   }
   const capacity = measureCapacity(resolved.measure);
   if (total < units && capacity != null) {
@@ -335,8 +406,14 @@ function reuseNote(note, { pitch, type, dots }) {
     .slice(1)
     .forEach((n) => n.remove());
   note.removeAttribute("print-object");
-  for (const tag of ["tie", "notations", "accidental"]) {
+  for (const tag of ["tie", "accidental"]) {
     note.querySelectorAll(`:scope > ${tag}`).forEach((el) => el.remove());
+  }
+  // De las notaciones solo se conserva el corchete del grupo irregular.
+  const notations = child(note, "notations");
+  if (notations) {
+    [...notations.children].filter((el) => el.tagName !== "tuplet").forEach((el) => el.remove());
+    if (notations.children.length === 0) notations.remove();
   }
   if (pitch) {
     child(note, "rest")?.remove();
@@ -379,8 +456,10 @@ export function writeAtCursor(
   cursor,
   { pitch = null, type, dots = 0, insert = false, reference = null }
 ) {
-  if (planWrite(xmlDoc, cursor, { type, dots, insert }).reason) return false;
+  const plan = planWrite(xmlDoc, cursor, { type, dots, insert });
+  if (plan.reason) return false;
   let resolved = resolveCursor(xmlDoc, cursor);
+  if (plan.tuplet) return writeInTuplet(resolved, cursor, { pitch, reference });
   const quarters = dottedQuarters(type, dots);
   const factor = divisionsFactor(resolved.measure, quarters);
   if (factor > 1) {
@@ -460,21 +539,49 @@ export function writeAtCursor(
   // Si la voz se ha alargado, las demás voces del compás tienen que seguir empezando en su sitio.
   const grown = insert ? units : Math.max(0, units - total);
   if (grown) adjustFollowingBackup(last, grown);
+  // Si la voz se pasa del compás, sobra el relleno invisible que hubiera.
+  if (grown) trimPadding(measure);
 
   repairBeams(measure);
   autoBeam(measure);
   refreshAccidentals(measure);
 
-  // El cursor avanza; al llenar el compás pasa al siguiente.
   const onset = (consumed[0]?.onset ?? resolved.units) + units;
+  return { noteId: note.getAttribute("id"), cursor: advanceCursor(cursor, measure, onset) };
+}
+
+/** Cursor en `onset` (divisiones) del compás; al llenar el compás pasa al siguiente. */
+function advanceCursor(cursor, measure, onset) {
   const capacity = measureCapacity(measure);
-  const remaining = voiceEvents(measure, voice).some((e) => e.onset >= onset);
-  const next = measuresOf(part)[cursor.measure + 1];
-  const nextCursor =
-    !remaining && capacity != null && onset >= capacity && next
-      ? { ...cursor, measure: cursor.measure + 1, onset: 0 }
-      : { ...cursor, onset: onset / divisions };
-  return { noteId: note.getAttribute("id"), cursor: nextCursor };
+  const remaining = voiceEvents(measure, cursor.voice).some((e) => e.onset >= onset);
+  const next = measuresOf(measure.parentNode)[cursor.measure + 1];
+  return !remaining && capacity != null && onset >= capacity && next
+    ? { ...cursor, measure: cursor.measure + 1, onset: 0 }
+    : { ...cursor, onset: onset / divisionsAt(measure) };
+}
+
+/**
+ * Escribe en el miembro del grupo irregular que hay en el cursor: cambia la
+ * altura (o lo vuelve silencio) y conserva su figura, su proporción y el
+ * corchete. El cursor pasa al miembro siguiente.
+ */
+function writeInTuplet(resolved, cursor, { pitch, reference }) {
+  const { measure, event } = resolved;
+  const member = event.el;
+  const part = measure.parentNode;
+  const near = reference ?? referenceBefore(part, cursor.voice, member) ?? midiOf(member) ?? 71;
+  const written = pitch ? resolvePitch(measure, member, pitch, near) : null;
+  const type = child(member, "type")?.textContent || null;
+  const dots = member.querySelectorAll(":scope > dot").length;
+  const note = reuseNote(member, { pitch: written, type, dots });
+  if (!type) child(note, "type")?.remove();
+  repairBeams(measure);
+  autoBeam(measure);
+  refreshAccidentals(measure);
+  return {
+    noteId: note.getAttribute("id"),
+    cursor: advanceCursor(cursor, measure, event.onset + event.duration),
+  };
 }
 
 /** Añade al acorde de `group` la nota `step`/`octave`/`alter` y devuelve su id. */
@@ -528,4 +635,111 @@ export function addInterval(noteEl, interval) {
     keyAlter(step, fifthsAt(noteEl.closest("measure"))),
     octave
   );
+}
+
+/**
+ * Nota de adorno delante de la nota (o acorde): acciaccatura (corchea tachada,
+ * `slash`) o appoggiatura. Empieza con la misma altura, para subirla o bajarla con
+ * ↑↓ como en MuseScore. No ocupa tiempo. Devuelve su id o false (silencio).
+ */
+export function addGraceNote(noteEl, { slash = true, type = "eighth" } = {}) {
+  const head = chordGroup(noteEl)[0];
+  const pitch = child(head, "pitch");
+  if (!pitch || !(type in NOTE_TYPES)) return false;
+  const grace = element(head, "note");
+  grace.setAttribute("id", nextNoteId(head.ownerDocument));
+  const mark = element(head, "grace");
+  if (slash) mark.setAttribute("slash", "yes");
+  grace.append(mark, pitch.cloneNode(true));
+  for (const tag of ["voice", "staff"]) {
+    const value = child(head, tag)?.textContent;
+    if (value) insertInOrder(grace, element(head, tag, value));
+  }
+  insertInOrder(grace, element(head, "type", type));
+  // Delante de las indicaciones de la nota, para que sigan siendo suyas.
+  let anchor = head;
+  while (anchor.previousElementSibling?.tagName === "direction") {
+    anchor = anchor.previousElementSibling;
+  }
+  anchor.before(grace);
+  refreshAccidentals(head.closest("measure"));
+  return grace.getAttribute("id");
+}
+
+// ---------------------------------------------------------------- relleno invisible
+
+/**
+ * Convierte los <forward> (huecos que deja el OMR) en silencios invisibles de su
+ * voz, con id: así el editor los dibuja en gris y se pueden seleccionar, borrar
+ * o sobrescribir como cualquier silencio. En MusicXML significan lo mismo.
+ * Devuelve cuántos ha convertido.
+ */
+export function normalizePadding(xmlDoc) {
+  let count = 0;
+  for (const measure of xmlDoc.querySelectorAll("measure")) {
+    const notes = [...measure.querySelectorAll(":scope > note")];
+    const firstVoice = notes.length ? voiceOf(notes[0]) : "1";
+    let lastVoice = null;
+    for (const el of [...measure.children]) {
+      if (el.tagName === "note") {
+        if (!child(el, "chord") && !child(el, "grace")) lastVoice = voiceOf(el);
+        continue;
+      }
+      if (el.tagName === "backup") lastVoice = null;
+      if (el.tagName !== "forward") continue;
+      const duration = Number(child(el, "duration")?.textContent || 0);
+      if (!duration) continue;
+      const voice = forwardVoice(el, lastVoice, firstVoice);
+      const staff =
+        child(el, "staff")?.textContent ||
+        notes.find((n) => voiceOf(n) === voice && child(n, "staff"))?.querySelector("staff")
+          .textContent ||
+        null;
+      const rest = createNote(measure, {
+        pitch: null,
+        units: duration,
+        type: null,
+        dots: 0,
+        voice,
+        staff,
+      });
+      rest.setAttribute("print-object", "no");
+      el.replaceWith(rest);
+      lastVoice = voice;
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * Quita relleno invisible del compás con su tiempo: todo (`all`) o, en
+ * cada voz, solo lo que hace que la voz dure más que el compás. Ajusta los
+ * <backup> para que las demás voces sigan en su sitio. Devuelve si cambió algo.
+ */
+export function trimPadding(measure, { all = false } = {}) {
+  const capacity = measureCapacity(measure);
+  const byVoice = {};
+  for (const event of measureEvents(measure)) (byVoice[event.voice] ||= []).push(event);
+  let changed = false;
+  for (const events of Object.values(byVoice)) {
+    const end = events.length ? events.at(-1).onset + events.at(-1).duration : 0;
+    let excess = all ? Infinity : capacity == null ? 0 : end - capacity;
+    // Del final hacia el principio: el relleno del final es el que sobra.
+    for (const event of [...events].reverse()) {
+      if (excess <= 0) break;
+      if (!event.padding) continue;
+      const cut = Math.min(event.duration, excess);
+      adjustFollowingBackup(event.el, -cut);
+      if (cut === event.duration) {
+        event.el.remove();
+      } else {
+        child(event.el, "duration").textContent = String(event.duration - cut);
+        event.el.querySelectorAll(":scope > type, :scope > dot").forEach((el) => el.remove());
+      }
+      excess -= cut;
+      changed = true;
+    }
+  }
+  return changed;
 }

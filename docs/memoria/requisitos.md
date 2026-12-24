@@ -62,6 +62,11 @@
 | RF-39 | Ver la imagen original junto al editor, con el compás seleccionado resaltado. | ✅ (al lado en web, debajo en móvil; zoom al compás; solo copisteria da las cajas) |
 | RF-40 | Resaltar los símbolos con poca confianza del modelo (copisteria la da por símbolo). | ✅ (por compás, con el motivo al tocarlo; D9) |
 | RF-41 | Reproducir la partitura (MIDI). | 💡 |
+| RF-42 | Estado de revisión de cada partitura según sus avisos: «Sin revisar» (sin abrir), «En corrección» (abierta con avisos) y «Corregida» (sin avisos). | ✅ (D18) |
+| RF-44 | Corregir lo que no son notas: dinámicas y reguladores, articulaciones, calderón y ligaduras de expresión, barras de compás, repeticiones y casillas, saltos (D.C., D.S., Coda, Fine), cambios de clave, armadura y compás, e insertar o borrar compases. | ✅ (paletas como las de MuseScore, F9; D19) |
+| RF-45 | Grupos irregulares: convertir una nota en tresillo u otro grupo (también a medida), agrupar notas ya escritas, separarlas o fundirlas, y escribir dentro del grupo. | ✅ (Ctrl+2–9 y paletas; D20) |
+| RF-46 | Barras de unión, notas de adorno, ornamentos y arpegio, textos y tempo, y copiar, pegar y repetir compases. | ✅ (paletas; Ctrl+C/V, R, /; D20) |
+| RF-43 | Ignorar un aviso que no es un error (y restaurarlo), y recorrer y listar todos los avisos con arreglos rápidos. | ✅ (panel «Avisos», F8 / ◀ ▶, «Unir con el siguiente», «Escribir notas»; D18) |
 
 ### Fuera de alcance
 Conversión de audio a MusicXML (el código existente se mantiene pero no se amplía), reconocimiento en el dispositivo sin conexión, entrenar modelos OMR, editor de composición completo y publicación en tiendas. Se justifican en [decisiones.md](decisiones.md).
@@ -77,7 +82,7 @@ Conversión de audio a MusicXML (el código existente se mantiene pero no se amp
 | RNF-05 | Usabilidad | Corregir una partitura en el editor debe ser más rápido que escribirla desde cero; SUS ≥ 70 en el estudio con usuarios. | Estudio con usuarios (semana H). |
 | RNF-06 | Seguridad | Contraseñas con bcrypt; API con JWT; cada usuario solo accede a sus partituras y tareas; errores de la API sin detalles internos. | Pruebas de la API. |
 | RNF-07 | Mantenibilidad | Arquitectura por capas (API → servicios → motores OMR); lint y formato automáticos (ESLint, Prettier, Ruff); convenciones documentadas. | CI (semana G). |
-| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. 🟡 Modelo del editor, modo escritura, atajos y deshacer/rehacer con Jest y formatos de exportación con Jest (147 pruebas); backend con pytest (36: tareas, unión de páginas, conversión de PDF con un motor falso, exportación con Verovio); falta la CI. |
+| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. 🟡 Modelo del editor, modo escritura, atajos y deshacer/rehacer con Jest y formatos de exportación con Jest (246 pruebas); backend con pytest (50: tareas, unión de páginas, conversión de PDF con un motor falso, revisión, exportación con Verovio); falta la CI. |
 | RNF-09 | Despliegue | Backend reproducible con Docker Compose; GPU opcional. | `docker compose up` en una máquina limpia. |
 | RNF-10 | Extensibilidad | Añadir un motor OMR nuevo sin tocar la API (patrón Strategy). | ✅ copisteria añadido así (`server/omr/`). |
 | RNF-11 | Licencias | Dependencias compatibles con la publicación del código (Verovio LGPL-3.0, copisteria Apache-2.0). | Revisión de licencias. |

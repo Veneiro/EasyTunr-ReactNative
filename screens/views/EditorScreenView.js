@@ -29,6 +29,7 @@ export default function EditorScreenView({
   onBack,
   onSave,
   onExport,
+  exportRequest,
   exportMenu,
   onEditorEvent,
   selectedMeasure,
@@ -56,6 +57,8 @@ export default function EditorScreenView({
         musicxml={score.musicxml}
         original={score.original_musicxml}
         confidence={score.confidence}
+        review={score.review}
+        exportRequest={exportRequest}
         onSave={onSave}
         onEvent={onEditorEvent}
         dom={{ style: { flex: 1 } }}

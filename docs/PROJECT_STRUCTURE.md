@@ -29,6 +29,11 @@ EasyTunr-ReactNative/
 │       ├── ScoreView.dom.js    #   editor (componente web; DOM component en nativo): dibujo y gestos
 │       ├── scoreModel.js       #   operaciones sobre el DOM del MusicXML (el modelo del editor)
 │       ├── scoreInput.js       #   modo escritura de notas con cursor (como en MuseScore)
+│       ├── scoreMarks.js       #   lo que no son notas: dinámicas, barras, repeticiones, clave, armadura, compases
+│       ├── scoreTuplets.js     #   grupos irregulares (tresillos…): convertir, agrupar, separar, fundir
+│       ├── scoreBeams.js       #   barras de unión (automática, empezar, unir, sin barra)
+│       ├── scoreClipboard.js   #   copiar, pegar y repetir compases
+│       ├── EditorPalettes.js   #   paletas del editor (F9), como las de MuseScore
 │       ├── editorKeys.js       #   atajos de teclado de MuseScore → acciones del editor
 │       ├── editorIcons.js      #   iconos SVG de la barra (figuras, silencio, ligadura)
 │       ├── editHistory.js      #   deshacer/rehacer (patrón Command)

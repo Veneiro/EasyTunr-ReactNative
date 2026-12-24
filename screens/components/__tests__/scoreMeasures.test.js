@@ -3,7 +3,7 @@
  * combinados (confianza del motor + duración).
  */
 import { EditHistory, editElement } from "../editHistory";
-import { combineDoubts, measureDoubts } from "../scoreConfidence";
+import { combineDoubts, issueKey, measureDoubts, measureIssues } from "../scoreConfidence";
 import {
   measureLength,
   measureLengthChecks,
@@ -201,6 +201,35 @@ describe("measureDoubts / combineDoubts", () => {
   it("si el compás ya dura lo que debe, su barra dudosa deja de avisarse", () => {
     const lengths = new Map([["2", { ok: true, reason: null }]]);
     const combined = combineDoubts(["1", "2", "3"], measureDoubts(confidence), lengths);
+    expect(combined.has("2")).toBe(false);
+  });
+});
+
+describe("measureIssues (lista de avisos)", () => {
+  const doubts = new Map([
+    ["1", { bar: "barra", symbols: "símbolos" }],
+    ["2", { bar: null, symbols: "símbolos 2" }],
+  ]);
+  const lengths = new Map([["1", { ok: false, reason: "duración" }]]);
+
+  it("da un aviso por tipo, con su clave, del más grave al menos grave", () => {
+    expect(measureIssues(["1", "2"], doubts, lengths)).toEqual([
+      { key: "1:length", number: "1", kind: "length", text: "duración", dismissed: false },
+      { key: "1:bar", number: "1", kind: "bar", text: "barra", dismissed: false },
+      { key: "1:symbols", number: "1", kind: "symbols", text: "símbolos", dismissed: false },
+      { key: "2:symbols", number: "2", kind: "symbols", text: "símbolos 2", dismissed: false },
+    ]);
+  });
+
+  it("los descartados siguen en la lista, pero no cuentan para el sombreado", () => {
+    const dismissed = new Set([issueKey("1", "length"), "2:symbols"]);
+    const issues = measureIssues(["1", "2"], doubts, lengths, new Set(), dismissed);
+    expect(issues.filter((issue) => issue.dismissed).map((issue) => issue.key)).toEqual([
+      "1:length",
+      "2:symbols",
+    ]);
+    const combined = combineDoubts(["1", "2"], doubts, lengths, new Set(), dismissed);
+    expect(combined.get("1")).toEqual({ level: "bar", reasons: ["barra", "símbolos"] });
     expect(combined.has("2")).toBe(false);
   });
 });

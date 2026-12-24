@@ -44,8 +44,54 @@ describe("keyAction (atajos de MuseScore)", () => {
     expect(keyAction({ key: "¡", code: "Digit1", altKey: true })).toBeNull();
   });
 
+  it("guardar, zoom y avisos", () => {
+    expect(press("s", { ctrlKey: true })).toEqual(["save"]);
+    expect(press("+", { ctrlKey: true })).toEqual(["zoom", 1]);
+    // En el teclado español, «=» es Mayús+0: tiene que acercar, no volver al 100 %.
+    expect(keyAction({ key: "=", code: "Digit0", ctrlKey: true, shiftKey: true })).toEqual([
+      "zoom",
+      1,
+    ]);
+    expect(press("-", { ctrlKey: true })).toEqual(["zoom", -1]);
+    expect(keyAction({ key: "0", code: "Digit0", ctrlKey: true })).toEqual(["zoom", 0]);
+    expect(press("F8")).toEqual(["issue", 1]);
+    expect(press("F8", { shiftKey: true })).toEqual(["issue", -1]);
+    // Sin Ctrl, - y = siguen siendo alteraciones.
+    expect(press("-")).toEqual(["accidental", -1]);
+  });
+
+  it("marcas con los atajos de MuseScore", () => {
+    expect(press("s")).toEqual(["slur"]);
+    expect(press("S", { shiftKey: true })).toEqual(["articulation", "staccato"]);
+    expect(press("V", { shiftKey: true })).toEqual(["articulation", "accent"]);
+    // Mayús+N es tenuto; N sola sigue siendo el modo escritura.
+    expect(press("N", { shiftKey: true })).toEqual(["articulation", "tenuto"]);
+    expect(press("n")).toEqual(["toggleInput"]);
+    expect(press("<")).toEqual(["hairpin", "crescendo"]);
+    expect(press(">", { shiftKey: true })).toEqual(["hairpin", "diminuendo"]);
+    expect(press("F9")).toEqual(["palettes"]);
+    expect(press("Insert")).toEqual(["insertMeasure"]);
+  });
+
+  it("grupos irregulares, portapapeles y adornos", () => {
+    expect(keyAction({ key: "3", code: "Digit3", ctrlKey: true })).toEqual(["tuplet", 3]);
+    // Con Mayús (teclado español) la tecla da otro carácter: cuenta el código.
+    expect(keyAction({ key: "·", code: "Digit3", ctrlKey: true, shiftKey: true })).toEqual([
+      "tuplet",
+      3,
+    ]);
+    expect(keyAction({ key: "7", code: "Numpad7", ctrlKey: true })).toEqual(["tuplet", 7]);
+    expect(keyAction({ key: "1", code: "Digit1", ctrlKey: true })).toBeNull();
+    expect(press("c", { ctrlKey: true })).toEqual(["copy"]);
+    expect(press("v", { metaKey: true })).toEqual(["paste"]);
+    expect(press("r")).toEqual(["repeat"]);
+    expect(press("/")).toEqual(["grace"]);
+    // Alt+3 sigue siendo el intervalo de tercera.
+    expect(keyAction({ key: "#", code: "Digit3", altKey: true })).toEqual(["interval", 3]);
+  });
+
   it("deja al navegador los demás atajos con Ctrl y las teclas que no son del editor", () => {
-    expect(press("c", { ctrlKey: true })).toBeNull();
+    expect(press("x", { ctrlKey: true })).toBeNull();
     expect(press("r", { metaKey: true })).toBeNull();
     expect(press("x")).toBeNull();
     expect(press("Tab")).toBeNull();

@@ -63,38 +63,73 @@ export function measureDoubts(confidence) {
   return doubts;
 }
 
+/** Gravedad de cada tipo de aviso, de más a menos grave. */
+export const ISSUE_KINDS = ["length", "bar", "symbols"];
+
+/** Nombre corto de cada tipo de aviso (lista de avisos del editor). */
+export const ISSUE_LABELS = {
+  length: "Duración",
+  bar: "Barra dudosa",
+  symbols: "Símbolos dudosos",
+};
+
+/** Identificador estable de un aviso: "<compás>:<tipo>" (p. ej. "12:length"). */
+export const issueKey = (number, kind) => `${number}:${kind}`;
+
 /**
- * Avisos de cada compás, en el orden de `numbers`: une las dudas del motor
- * (`measureDoubts`) con la comprobación de duración (`measureLengthChecks`).
- * En los compases de `edited` (los que el usuario ya ha corregido) no se avisa
- * de las dudas del motor: se referían a lo que leyó el OMR, que ya no está. La
- * comprobación de duración se sigue haciendo porque mira lo que hay ahora.
+ * Lista de avisos de la partitura, en el orden de `numbers` y, dentro de cada
+ * compás, del más grave al menos grave: `[{ key, number, kind, text, dismissed }]`.
  *
- * Devuelve `Map<número, { level, reasons[] }>`; `level` es el aviso más grave:
- * "length" (la duración no cuadra), "bar" (barra dudosa) o "symbols".
- * Si un compás ya dura lo que pide la indicación de compás, su barra dudosa no
- * se avisa: lo más probable es que fuera buena (o que ya se haya corregido).
+ * Une las dudas del motor (`measureDoubts`) con la comprobación de duración
+ * (`measureLengthChecks`). En los compases de `edited` (los que el usuario ya ha
+ * corregido) no se avisa de las dudas del motor: se referían a lo que leyó el
+ * OMR, que ya no está. La comprobación de duración se sigue haciendo porque mira
+ * lo que hay ahora. Si un compás ya dura lo que pide la indicación de compás, su
+ * barra dudosa no se avisa: lo más probable es que fuera buena.
+ *
+ * `dismissed` son las claves (`issueKey`) de los avisos que el usuario ha
+ * descartado porque no eran errores: siguen en la lista, marcados.
  */
-export function combineDoubts(numbers, doubts, lengthChecks, edited = new Set()) {
-  const combined = new Map();
+export function measureIssues(
+  numbers,
+  doubts,
+  lengthChecks,
+  edited = new Set(),
+  dismissed = new Set()
+) {
+  const issues = [];
   for (const number of numbers) {
     const doubt = edited.has(number) ? null : doubts.get(number);
     const length = lengthChecks.get(number);
-    const reasons = [];
-    let level = null;
-    if (length && !length.ok) {
-      level = "length";
-      reasons.push(length.reason);
-    }
-    if (doubt?.bar && !length?.ok) {
-      level ||= "bar";
-      reasons.push(doubt.bar);
-    }
-    if (doubt?.symbols) {
-      level ||= "symbols";
-      reasons.push(doubt.symbols);
-    }
-    if (level) combined.set(number, { level, reasons });
+    const add = (kind, text) => {
+      const key = issueKey(number, kind);
+      issues.push({ key, number, kind, text, dismissed: dismissed.has(key) });
+    };
+    if (length && !length.ok) add("length", length.reason);
+    if (doubt?.bar && !length?.ok) add("bar", doubt.bar);
+    if (doubt?.symbols) add("symbols", doubt.symbols);
+  }
+  return issues;
+}
+
+/**
+ * Avisos sin descartar agrupados por compás, en el orden de `numbers`:
+ * `Map<número, { level, reasons[] }>`; `level` es el aviso más grave
+ * ("length", "bar" o "symbols"). Los argumentos son los de `measureIssues`.
+ */
+export function combineDoubts(
+  numbers,
+  doubts,
+  lengthChecks,
+  edited = new Set(),
+  dismissed = new Set()
+) {
+  const combined = new Map();
+  for (const issue of measureIssues(numbers, doubts, lengthChecks, edited, dismissed)) {
+    if (issue.dismissed) continue;
+    const entry = combined.get(issue.number);
+    if (entry) entry.reasons.push(issue.text);
+    else combined.set(issue.number, { level: issue.kind, reasons: [issue.text] });
   }
   return combined;
 }

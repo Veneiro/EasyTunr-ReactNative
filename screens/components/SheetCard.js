@@ -15,6 +15,9 @@ import StatusChip from "./ui/StatusChip";
  * miniatura de la primera página, nombre, detalles, estado y acciones.
  * `Interactive` envuelve cada botón (en web evita que un toque inicie el arrastre).
  */
+/** Texto del botón del editor según el estado de la revisión. */
+const EDIT_LABELS = { pending: "Revisar", reviewing: "Seguir corrigiendo" };
+
 export default function SheetCard({
   sheet,
   active,
@@ -76,7 +79,7 @@ export default function SheetCard({
           <View style={styles.actions}>
             <Interactive>
               <Button
-                title={status.key === "pending" ? "Revisar" : "Abrir editor"}
+                title={EDIT_LABELS[status.key] || "Abrir editor"}
                 icon="pencil-outline"
                 size="sm"
                 variant="secondary"

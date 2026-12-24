@@ -14,6 +14,7 @@ from services.scores import (
     read_confidence,
     read_musicxml,
     save_version,
+    update_review,
     version_files,
 )
 from services.storage import remove_quietly
@@ -106,6 +107,7 @@ def get_score(sheet_key):
             "original_musicxml": original,
             "confidence": read_confidence(sheet, conversions),
             "images": _page_image_paths(sheet),
+            "review": sheet.get("review"),
         }
     ), 200
 
@@ -113,15 +115,42 @@ def get_score(sheet_key):
 @sheets_bp.put("/sheets/<sheet_key>/musicxml")
 @jwt_required()
 def save_score(sheet_key):
-    """Guarda el MusicXML corregido como versión nueva, sin tocar la salida original del OMR."""
+    """Guarda el MusicXML corregido como versión nueva, sin tocar la salida original del OMR.
+
+    Con ``review`` (opcional) se guarda a la vez el estado de la revisión. Si el
+    MusicXML no ha cambiado (solo se han descartado avisos), no se crea versión.
+    """
     user, sheets, sheet = _find_sheet_by_key(sheet_key)
-    musicxml = (request.get_json(silent=True) or {}).get("musicxml")
+    body = request.get_json(silent=True) or {}
     try:
-        version = save_version(sheet, musicxml, current_app.config["CONVERSIONS_FOLDER"])
+        # La revisión se valida antes de escribir el archivo de la versión.
+        review = update_review(sheet, body["review"]) if body.get("review") is not None else sheet.get("review")
+        version = save_version(sheet, body.get("musicxml"), current_app.config["CONVERSIONS_FOLDER"])
     except ScoreError as error:
         return jsonify({"message": str(error)}), 400
     replace_sheets(user["_id"], sheets)
-    return jsonify({"message": "Partitura guardada.", "version": current_version(sheet), **version}), 200
+    return jsonify(
+        {
+            "message": "Partitura guardada." if version else "Revisión guardada (las notas no han cambiado).",
+            "version": current_version(sheet),
+            "created": version is not None,
+            "review": review,
+            **(version or {}),
+        }
+    ), 200
+
+
+@sheets_bp.put("/sheets/<sheet_key>/review")
+@jwt_required()
+def save_review(sheet_key):
+    """Apunta el estado de la revisión (al abrir el editor): avisos sin resolver y avisos descartados."""
+    user, sheets, sheet = _find_sheet_by_key(sheet_key)
+    try:
+        review = update_review(sheet, request.get_json(silent=True))
+    except ScoreError as error:
+        return jsonify({"message": str(error)}), 400
+    replace_sheets(user["_id"], sheets)
+    return jsonify({"message": "Revisión guardada.", "review": review}), 200
 
 
 @sheets_bp.get("/sheets/<sheet_key>/export/<export_format>")

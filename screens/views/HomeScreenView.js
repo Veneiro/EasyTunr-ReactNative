@@ -165,7 +165,7 @@ function PhoneHome({
   );
 }
 
-/** Pantalla ancha: saludo, accesos directos, partituras sin revisar y recientes. */
+/** Pantalla ancha: saludo, accesos directos, partituras por revisar y recientes. */
 function WideHome({
   name,
   greeting,
@@ -180,12 +180,13 @@ function WideHome({
   onOpenAudio,
   onOpenAccount,
 }) {
+  const todo = counts.pending + counts.reviewing;
   const subtitle = loading
     ? " "
-    : counts.pending === 1
-      ? "Tienes 1 partitura sin revisar."
-      : counts.pending > 1
-        ? `Tienes ${counts.pending} partituras sin revisar.`
+    : todo === 1
+      ? "Tienes 1 partitura por revisar."
+      : todo > 1
+        ? `Tienes ${todo} partituras por revisar.`
         : counts.total > 0
           ? "Todo revisado. ¿Convertimos otra?"
           : "Empieza subiendo tu primera partitura.";
@@ -239,16 +240,14 @@ function WideHome({
           <Card style={styles.wideMain}>
             <View style={styles.cardHead}>
               <AppText variant="subheading" accessibilityRole="header">
-                Sin revisar
+                Por revisar
               </AppText>
               <Button title="Ver biblioteca" variant="ghost" size="sm" onPress={onOpenLibrary} />
             </View>
             {pending.length > 0 ? (
               <SheetList sheets={pending} onOpenSheet={onOpenSheet} bare />
             ) : (
-              <Notice tone="success">
-                No queda nada por revisar: todas tienen una versión corregida.
-              </Notice>
+              <Notice tone="success">No queda nada por revisar: todas están corregidas.</Notice>
             )}
           </Card>
           <Card style={styles.wideSide}>

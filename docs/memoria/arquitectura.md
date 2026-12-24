@@ -143,11 +143,18 @@ classDiagram
     string[] pages  // varias páginas o PDF: imagen de cada página leída (<base>.p<n>.png)
     int[] skipped_pages  // páginas que el motor no pudo leer (desde 1)
     Version[] versions  // correcciones del usuario, de la más antigua a la más reciente
+    Review review  // estado de la revisión que manda el editor (D18)
     datetime created_at
   }
   class Version {
     string musicxml  // <base>.v<n>.musicxml en conversions/
     datetime saved_at
+  }
+  class Review {
+    datetime opened_at  // primera vez que se abrió en el editor
+    datetime updated_at
+    int warnings  // avisos sin resolver en la versión guardada
+    string[] dismissed  // avisos ignorados, "<compás>:<tipo>"
   }
   class Task {
     string _id  // uuid
@@ -162,6 +169,7 @@ classDiagram
   }
   User "1" *-- "0..*" Sheet
   Sheet "1" *-- "0..*" Version
+  Sheet "1" *-- "0..1" Review
   User "1" -- "0..*" Task
 ```
 
@@ -187,7 +195,8 @@ Especificación completa en `/docs` (Swagger UI) y `/openapi.json`.
 | PATCH | `/sheets/reorder` | Reordenar (`sheet_keys`). |
 | DELETE | `/sheets/<sheet_key>` | Borrar partitura y archivos. |
 | GET | `/sheets/<sheet_key>/score` | MusicXML vigente (última versión guardada o salida del OMR), la salida original del OMR si hay versiones (para saber qué compases están corregidos), confianza por compás y ruta de la imagen de la página, para el editor. |
-| PUT | `/sheets/<sheet_key>/musicxml` | Guardar el MusicXML corregido como versión nueva (valida que sea MusicXML bien formado). |
+| PUT | `/sheets/<sheet_key>/musicxml` | Guardar el MusicXML corregido como versión nueva (valida que sea MusicXML bien formado) y, opcionalmente, el estado de la revisión; si el MusicXML no cambia no crea versión. |
+| PUT | `/sheets/<sheet_key>/review` | Apuntar el estado de la revisión al abrir el editor: avisos sin resolver y avisos ignorados (D18). |
 | GET | `/sheets/<sheet_key>/export/<formato>` | Exportar la versión vigente a MusicXML, MIDI o PDF (D14). |
 | GET | `/uploads/sheets/<f>` · `/uploads/conversions/<f>` | Descargar imagen original o MusicXML, original o corregido (autenticado). |
 | GET | `/health` | Comprobación de vida (Docker). |

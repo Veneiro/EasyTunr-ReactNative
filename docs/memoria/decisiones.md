@@ -168,7 +168,7 @@
   - Cambiar la figura de una nota ya escrita (modo normal) no pisa ni rellena las notas de al lado. Si el OMR leyó mal una figura, el resto del compás suele estar bien, y la comprobación de duración (D11) dice si ya cuadra.
   - Una nota que no cabe en el compás se rechaza con un aviso, en vez de partirse con una ligadura hacia el siguiente.
   - El relleno invisible del OMR se sobrescribe como un silencio, y lo que sobra sigue siendo relleno: escribir ahí es justo como se añaden las notas que el OMR no leyó.
-  - Sin tresillos ni selección de rangos por ahora.
+  - Sin selección de rangos por ahora (los tresillos llegaron con D20).
 - **Consecuencias:**
   - La traducción de teclas a acciones está en un módulo sin interfaz (`editorKeys.js`), con una prueba que recoge la tabla de atajos.
   - El modo escritura está en `scoreInput.js`, separado del dibujo y probado con Jest.
@@ -220,6 +220,46 @@
   - El menú lateral es la misma barra de pestañas colocada a la izquierda (`tabBarPosition: "left"`): una sola definición de rutas para el móvil y el ordenador.
   - El resultado de una conversión incluye `sheet_key`, para abrir la partitura nueva al terminar.
   - Las capturas de antes y después están en `docs/capturas/`.
+
+<a id="d18"></a>
+## D18 · Estado de revisión según los avisos, y avisos que se pueden ignorar
+- **Fecha:** 7 dic 2026 · **Estado:** implementado (RF-42, RF-43).
+- **Contexto:** la biblioteca marcaba como «Corregida» cualquier partitura con una versión guardada, aunque siguiera llena de errores, y como «Sin revisar» las que se habían abierto y estaban bien. Además, algunos avisos del editor son falsos positivos (una nota leída con poca confianza que está bien) y no había forma de quitarlos, así que una partitura correcta no podía quedar «limpia».
+- **Alternativas:**
+  - Calcular los avisos en el servidor: habría que portar a Python las comprobaciones de duración del editor (`measureLengthChecks`) y mantener dos copias.
+  - Que el usuario marque a mano «corregida»: rápido, pero no dice nada de si quedan errores y no sirve para medir.
+  - **Que el editor, que ya calcula los avisos, mande el estado** al abrir y al guardar.
+- **Decisión:** la tercera. El servidor guarda en la partitura `review = { opened_at, updated_at, warnings, dismissed }` (`PUT /sheets/<key>/review` al abrir; también dentro de `PUT /sheets/<key>/musicxml` al guardar). Estados: sin abrir → «Sin revisar»; abierta con avisos → «En corrección · N avisos»; sin avisos (corregidos o ignorados) → «Corregida». Cada aviso tiene una clave estable `<compás>:<tipo>` (`length`, `bar`, `symbols`); ignorarlo es un comando más del historial (se deshace con Ctrl+Z) y se guarda con «Guardar». Si solo se han ignorado avisos, el servidor no crea una versión nueva.
+- **Motivo:** una sola implementación de los avisos (la del editor, ya probada); el estado refleja lo que importa (quedan errores o no); y los avisos ignorados quedan registrados, lo que permite medir en la evaluación cuántos avisos eran falsos positivos.
+- **Consecuencias:**
+  - Una partitura que nunca se ha abierto no sabe cuántos avisos tiene: sale «Sin revisar» aunque no tenga ninguno. Al abrirla sin avisos pasa directamente a «Corregida».
+  - Las corregidas antes de este cambio (con versiones pero sin `review`) salen «En corrección» hasta que se abren.
+  - El número de compás identifica el aviso: los compases no se renumeran al unir, así que la clave sigue valiendo. Si un compás desaparece al unirlo, su aviso ignorado se descarta al guardar.
+  - Exportar desde el editor guarda antes los cambios pendientes y avisa si quedan avisos.
+
+<a id="d19"></a>
+## D19 · Corregir lo que no son notas con paletas, sobre el mismo modelo
+- **Fecha:** 7 dic 2026 · **Estado:** implementado (RF-44).
+- **Contexto:** el editor solo cambiaba notas y figuras. Los errores del OMR en dinámicas, reguladores, barras, repeticiones, casillas, claves, armaduras o compases de más o de menos no se podían arreglar sin salir a MuseScore. Aria lo resuelve porque lleva el motor de MuseScore entero, que aquí se descartó (D12).
+- **Alternativas:** integrar un editor completo (MuseScore/Aria: nativo y GPL v3, D12); editar el MusicXML como texto (inviable para el usuario); **ampliar el modelo propio** con las marcas que más falla un OMR y mostrarlas en paletas como las de MuseScore 4.
+- **Decisión:** la tercera. `scoreMarks.js` modifica el DOM del MusicXML (sin dibujo, con pruebas) y cada cambio es un comando del historial, igual que las notas. Las paletas (`EditorPalettes.js`, F9) agrupan dinámicas, articulaciones y ligaduras, barras, casillas y saltos, claves, armaduras, compás y compases enteros, con los atajos de MuseScore (S, Mayús+S, <, >, Insert, Ctrl+Supr). Arriba, «En la selección» lista las marcas de la nota y del compás seleccionados para quitarlas, invertir un regulador o alargarlo; tocar una dinámica o un texto en la partitura la selecciona.
+- **Motivo:** cubre los errores típicos del OMR con un modelo que ya estaba probado y sin depender de Verovio para editar (solo dibuja). Para clave y armadura se añade algo que MuseScore no tiene, porque en un OMR el error típico es otro: **releer las notas**. Si el OMR leyó mal la clave o la armadura, las notas están bien colocadas en el pentagrama pero sus alturas son falsas; releer conserva la posición (y las alteraciones escritas) y recalcula las alturas.
+- **Consecuencias:**
+  - Los compases insertados no renumeran los demás (la confianza del OMR va por número): se llaman «12a», «12b».
+  - Tocar las marcas de un compás cambia su firma, así que cuenta como corregido y deja de mostrar las dudas del motor (`fullSignatures`).
+  - Fuera por ahora: tresillos, voces nuevas, letra, texto libre y reguladores que no empiezan al principio de un compás (se alargan compás a compás). *(Tresillos y texto libre, en D20.)*
+
+## D20 · Agrupaciones de notas: grupos irregulares, barras y adornos
+- **Fecha:** 7 dic 2026 · **Estado:** implementado (RF-45, RF-46).
+- **Contexto:** los tresillos son de los errores más frecuentes del OMR (experimento de *Cumbias*: detecta algunos y otros no). Sin tresillo, tres corcheas duran una parte y media en vez de una y el compás «se pasa»; con un tresillo que no existe, falta tiempo. El editor no los podía crear ni quitar, ni cambiar las barras de unión, ni añadir adornos, texto, tempo o copiar compases.
+- **Alternativas:** solo la operación de MuseScore (Ctrl+3 parte una nota en un tresillo de silencios, y hay que reescribir las notas); **también agrupar las notas que ya están**, que es lo que necesita quien corrige un OMR (las alturas están bien, solo falta la proporción).
+- **Decisión:** las dos, y las dos para quitarlo: **fundir** el grupo en una figura (como borrar en MuseScore) o **separarlo** (las notas se quedan con su duración normal). En MusicXML cada miembro lleva su duración real, su figura, `<time-modification>` y el corchete en `<tuplet>` (principio y fin); si la duración no es entera con las divisiones actuales, se multiplican las de toda la parte (el comando guarda la parte). Se escribe dentro de un grupo nota a nota, con su figura. Las barras de unión siguen el modelo de MuseScore (automática, empezar, unir, sin barra).
+- **Motivo:** «Agrupar 3 notas» arregla de un toque el compás que se pasa, sin reescribir nada, y el aviso desaparece porque la duración cuadra. Además, Ctrl+2–9 y la escritura dentro del grupo mantienen la costumbre de MuseScore (D12).
+- **Consecuencias:**
+  - La marca «sin barra» es un atributo interno (`nobeam`) que no se guarda en el MusicXML: al reabrir, una edición en ese compás puede volver a unir la nota.
+  - En Chrome, Ctrl+1–8 cambian de pestaña y no se pueden capturar: los grupos están también en las paletas.
+  - Copiar y pegar es por compás entero (no hay selección de rangos).
+  - Fuera por ahora: grupos anidados, voces nuevas y letra.
 
 <a id="d16"></a>
 ## D16 · Papelera con borrado lógico

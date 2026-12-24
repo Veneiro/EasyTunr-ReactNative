@@ -76,3 +76,85 @@ export function PencilIcon() {
     </svg>
   );
 }
+
+/** Icono de trazo de 20 × 20 (estilo de la barra), con los hijos dentro del <svg>. */
+function StrokeIcon({ children, size = 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Deshacer (`redo` lo voltea para rehacer). */
+export function UndoIcon({ redo = false }) {
+  return (
+    <StrokeIcon>
+      <g transform={redo ? "translate(24 0) scale(-1 1)" : undefined}>
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+      </g>
+    </StrokeIcon>
+  );
+}
+
+/** Triángulo de aviso. */
+export function AlertIcon({ size = 18 }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </StrokeIcon>
+  );
+}
+
+/** Flecha (`direction`: -1 izquierda, 1 derecha). */
+export function ChevronIcon({ direction = 1, size = 20 }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d={direction > 0 ? "m9 18 6-6-6-6" : "m15 18-6-6 6-6"} />
+    </StrokeIcon>
+  );
+}
+
+/** Aspa para cerrar. */
+export function CloseIcon({ size = 18 }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </StrokeIcon>
+  );
+}
+
+/** Marca de hecho. */
+export function CheckIcon({ size = 18 }) {
+  return (
+    <StrokeIcon size={size}>
+      <path d="M20 6 9 17l-5-5" />
+    </StrokeIcon>
+  );
+}
+
+/** Paletas (cuatro casillas, como el panel de MuseScore). */
+export function PaletteIcon({ size = 18 }) {
+  return (
+    <StrokeIcon size={size}>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </StrokeIcon>
+  );
+}

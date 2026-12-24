@@ -252,11 +252,11 @@ describe("ligaduras", () => {
 });
 
 describe("drawnNotesByVoice", () => {
-  it("agrupa por voz y no cuenta los silencios invisibles (Verovio no los dibuja como notas)", () => {
+  it("agrupa por voz y cuenta los silencios invisibles (el editor los dibuja en gris)", () => {
     const hidden = '<note print-object="no"><rest/><duration>2</duration><voice>1</voice></note>';
     const doc = parseScore(score([n("C", 4) + hidden + n("D", 4)]));
     const [voice] = drawnNotesByVoice(doc.querySelector("measure"));
-    expect(voice.map((el) => el.getAttribute("id"))).toEqual(["en0", "en2"]);
+    expect(voice.map((el) => el.getAttribute("id"))).toEqual(["en0", "en1", "en2"]);
   });
 });
 

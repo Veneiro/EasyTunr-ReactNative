@@ -177,6 +177,7 @@ export default function ConversionsScreenView({
   const filterOptions = [
     { value: "all", label: `Todas · ${counts.total}` },
     { value: "pending", label: `Sin revisar · ${counts.pending}` },
+    { value: "reviewing", label: `En corrección · ${counts.reviewing}` },
     { value: "corrected", label: `Corregidas · ${counts.corrected}` },
     ...(counts.audio > 0 ? [{ value: "audio", label: `Audio · ${counts.audio}` }] : []),
   ];
@@ -226,6 +227,7 @@ export default function ConversionsScreenView({
             <View style={styles.stats}>
               <Stat value={counts.total} label="partituras" color={colors.text} />
               <Stat value={counts.pending} label="sin revisar" color={colors.warningText} />
+              <Stat value={counts.reviewing} label="en corrección" color={colors.primaryText} />
               <Stat value={counts.corrected} label="corregidas" color={colors.successText} />
               <Stat value={counts.audio} label="de audio" color={colors.primaryText} />
             </View>

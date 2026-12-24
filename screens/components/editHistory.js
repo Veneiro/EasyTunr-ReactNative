@@ -62,12 +62,44 @@ export function editElement(element, mutate, label) {
       }
       before = target.cloneNode(true);
       result = mutate(target);
+      // false o `{ reason }` (no se puede, con el motivo): sin cambio, no se apunta.
+      // Con un motivo, lo que se hubiera tocado a medias se devuelve a como estaba.
+      if (result && typeof result === "object" && result.reason) {
+        restoreElement(target, before);
+        return false;
+      }
       if (result === false) return false;
       after = target.cloneNode(true);
       return true;
     },
     undo() {
       restoreElement(resolvePath(doc, path), before);
+    },
+  };
+}
+
+/**
+ * Comando que mete (`on`) o saca `key` de un conjunto que no es parte del
+ * MusicXML, como los avisos que el usuario descarta. `getSet()` da el conjunto
+ * actual y `setSet(next)` lo sustituye (se crea uno nuevo en cada cambio).
+ * Si `key` ya estaba como se pide, no hay cambio y el comando no se apunta.
+ */
+export function toggleInSet(getSet, setSet, key, on, label) {
+  const change = (add) => {
+    const next = new Set(getSet());
+    if (add) next.add(key);
+    else next.delete(key);
+    setSet(next);
+  };
+  return {
+    label,
+    execute() {
+      if (getSet().has(key) === on) return false;
+      change(on);
+      return true;
+    },
+    undo() {
+      change(!on);
     },
   };
 }

@@ -44,7 +44,7 @@ const TYPE_NAMES = {
   "64th": "semifusa",
 };
 // Barras de unión que lleva cada figura (corchea 1, semicorchea 2…).
-const BEAM_LEVELS = { eighth: 1, "16th": 2, "32nd": 3, "64th": 4 };
+export const BEAM_LEVELS = { eighth: 1, "16th": 2, "32nd": 3, "64th": 4 };
 const ACCIDENTALS = {
   "-2": "flat-flat",
   "-1": "flat",
@@ -83,6 +83,11 @@ const NOTE_CHILD_ORDER = [
 
 /** Prefijo de los ids internos que el editor pone a cada <note> (no se guardan). */
 const NOTE_ID_PREFIX = "en";
+/**
+ * Atributo interno de una nota que el usuario ha dejado sin barra de unión: la
+ * barra automática no la vuelve a unir. No se guarda en el MusicXML.
+ */
+export const NO_BEAM = "nobeam";
 
 /**
  * Lee el texto MusicXML y numera las notas (`id="en0"`, `en1`…): Verovio no
@@ -106,6 +111,32 @@ export function serializeScore(xmlDoc) {
   copy
     .querySelectorAll(`note[id^='${NOTE_ID_PREFIX}']`)
     .forEach((note) => note.removeAttribute("id"));
+  copy.querySelectorAll(`note[${NO_BEAM}]`).forEach((note) => note.removeAttribute(NO_BEAM));
+  return new XMLSerializer().serializeToString(copy);
+}
+
+/**
+ * MusicXML para dibujar en el editor: igual que el documento, pero con los
+ * silencios invisibles a la vista (el editor los pinta en gris) y con una figura
+ * aproximada si no la tienen, para que Verovio los dibuje como silencios.
+ */
+export function renderableScore(xmlDoc) {
+  const copy = xmlDoc.cloneNode(true);
+  for (const note of copy.querySelectorAll('note[print-object="no"]')) {
+    if (!child(note, "rest")) continue;
+    note.removeAttribute("print-object");
+    if (child(note, "type")) continue;
+    const measure = note.closest("measure");
+    const quarters =
+      Number(child(note, "duration")?.textContent || 0) /
+      (Number(attributeAt(measure, "divisions")) || 1);
+    const types = Object.keys(NOTE_TYPES);
+    const type = types.find((t) => NOTE_TYPES[t] <= quarters + 1e-9) || types[types.length - 1];
+    insertInOrder(note, element(note, "type", type));
+    if (quarters >= NOTE_TYPES[type] * 1.5 - 1e-9 && type !== "whole") {
+      insertInOrder(note, element(note, "dot"));
+    }
+  }
   return new XMLSerializer().serializeToString(copy);
 }
 
@@ -119,13 +150,14 @@ export const scoreMeasures = (xmlDoc) => [
 
 /**
  * Notas que dibuja Verovio en un compás, agrupadas por voz (en orden de voz),
- * para emparejarlas con el dibujo. Los silencios invisibles no se dibujan como
- * notas (Verovio los convierte en espacios vacíos), así que no se cuentan.
+ * para emparejarlas con el dibujo. Los silencios invisibles también cuentan: el
+ * editor los dibuja en gris (`renderableScore`), como MuseScore, para poder
+ * seleccionarlos y borrarlos.
  */
 export function drawnNotesByVoice(measure) {
   const byVoice = {};
   for (const note of measure.querySelectorAll(":scope > note")) {
-    if (!isHiddenRest(note)) (byVoice[voiceOf(note)] ||= []).push(note);
+    (byVoice[voiceOf(note)] ||= []).push(note);
   }
   return Object.keys(byVoice)
     .sort((a, b) => Number(a) - Number(b) || a.localeCompare(b))
@@ -320,7 +352,7 @@ function beamGroupLength(measure) {
 }
 
 /** Escribe las barras de unión de un grupo de notas (corcheas o menores) desde cero. */
-function writeBeams(group) {
+export function writeBeams(group) {
   group.forEach((n) => n.querySelectorAll(":scope > beam").forEach((b) => b.remove()));
   const levels = group.map((n) => BEAM_LEVELS[child(n, "type")?.textContent] || 0);
   for (let level = 1; level <= 4; level++) {
@@ -373,7 +405,12 @@ export function autoBeam(measure) {
       Object.values(voices).forEach((list) => list.push({ el: null, onset: position }));
     }
   }
-  const beamable = (el) => el && child(el, "pitch") && BEAM_LEVELS[child(el, "type")?.textContent];
+  // Las notas que el usuario dejó sin barra (`nobeam`, ver scoreBeams.js) cortan el grupo.
+  const beamable = (el) =>
+    el &&
+    child(el, "pitch") &&
+    !el.hasAttribute(NO_BEAM) &&
+    BEAM_LEVELS[child(el, "type")?.textContent];
   const hasBeam = (el) =>
     !!el.querySelector(':scope > beam:not([number]), :scope > beam[number="1"]');
   for (const list of Object.values(voices)) {
@@ -383,20 +420,55 @@ export function autoBeam(measure) {
       if (group.length >= 2 && group.some((n) => !hasBeam(n))) writeBeams(group);
       group = [];
     };
-    for (const { el, onset } of list) {
+    // Las notas de un grupo irregular se unen entre ellas (aunque pasen de una
+    // parte a otra) y no con las de fuera.
+    const tupletOf = tupletIds(list.map((item) => item.el));
+    list.forEach(({ el, onset }, i) => {
       if (!beamable(el)) {
         close();
-        continue;
+        return;
       }
-      const index = Math.floor(onset / length);
+      const index = tupletOf[i] != null ? `t${tupletOf[i]}` : Math.floor(onset / length);
       if (group.length && index !== groupIndex) close();
       groupIndex = index;
       group.push(el);
-    }
+    });
     close();
   }
   repairBeams(measure);
 }
+
+/**
+ * Número de grupo irregular de cada nota de una voz (null si no es de ninguno):
+ * un grupo empieza en una marca `<tuplet type="start">` (o en la primera nota con
+ * proporción) y acaba en `stop` o al juntar `actual` notas si no hay marcas.
+ */
+function tupletIds(elements) {
+  const ids = [];
+  let current = null;
+  let count = 0;
+  let next = 0;
+  for (const el of elements) {
+    const modification = el && child(el, "time-modification");
+    if (!modification) {
+      ids.push(null);
+      current = null;
+      continue;
+    }
+    const actual = Number(child(modification, "actual-notes")?.textContent) || 0;
+    const starts = !!el.querySelector(':scope > notations > tuplet[type="start"]');
+    if (current == null || starts || (!hasTupletMarks(el) && count >= actual)) {
+      current = next++;
+      count = 0;
+    }
+    ids.push(current);
+    count++;
+    if (el.querySelector(':scope > notations > tuplet[type="stop"]')) current = null;
+  }
+  return ids;
+}
+
+const hasTupletMarks = (el) => !!el.querySelector(":scope > notations > tuplet");
 
 /**
  * Tras alargar una nota, gasta en su voz el relleno invisible del OMR que haya
@@ -504,7 +576,7 @@ export function durationNeedsRescale(noteEl, type, dots = 0) {
 
 /**
  * Cambia la figura (y los puntillos) de una nota o silencio, y de todo su acorde.
- * Devuelve false si no se puede (tresillos, pendiente) o no cambia nada.
+ * Devuelve false si no se puede (nota de un grupo irregular: su figura es la del grupo) o no cambia nada.
  */
 export function setDuration(noteEl, type, dots = 0) {
   if (!(type in NOTE_TYPES)) return false;
@@ -566,6 +638,17 @@ export function deleteNote(noteEl) {
   const group = chordGroup(noteEl);
   let selectId = noteEl.getAttribute("id");
 
+  if (child(noteEl, "grace") && group.length === 1) {
+    // Una nota de adorno no ocupa tiempo: se quita sin dejar silencio.
+    let next = noteEl.nextElementSibling;
+    while (next && (next.tagName !== "note" || child(next, "chord"))) {
+      next = next.nextElementSibling;
+    }
+    noteEl.remove();
+    repairBeams(measure);
+    refreshAccidentals(measure);
+    return next?.getAttribute("id") ?? null;
+  }
   if (group.length > 1) {
     const remaining = group.filter((n) => n !== noteEl);
     if (noteEl === group[0]) {
@@ -577,17 +660,14 @@ export function deleteNote(noteEl) {
     selectId = remaining[0].getAttribute("id");
     noteEl.remove();
   } else if (child(noteEl, "pitch")) {
-    for (const tag of [
-      "pitch",
-      "accidental",
-      "stem",
-      "notehead",
-      "tie",
-      "beam",
-      "notations",
-      "lyric",
-    ]) {
+    for (const tag of ["pitch", "accidental", "stem", "notehead", "tie", "beam", "lyric"]) {
       noteEl.querySelectorAll(`:scope > ${tag}`).forEach((el) => el.remove());
+    }
+    // De las notaciones solo se queda el corchete del grupo irregular (si lo hay).
+    const notations = child(noteEl, "notations");
+    if (notations) {
+      [...notations.children].filter((el) => el.tagName !== "tuplet").forEach((el) => el.remove());
+      if (notations.children.length === 0) notations.remove();
     }
     insertInOrder(noteEl, element(noteEl, "rest"));
   } else {
@@ -708,7 +788,7 @@ export function keyAlterOf(noteEl) {
 // ---------------------------------------------------------------- ligaduras
 
 /** Principal del siguiente acorde (o silencio) de la misma voz, aunque esté en el compás siguiente. */
-function nextInVoice(noteEl) {
+export function nextInVoice(noteEl) {
   const head = chordGroup(noteEl)[0];
   const voice = voiceOf(head);
   const isEvent = (el) =>
@@ -779,6 +859,17 @@ export function toggleTie(noteEl) {
   return true;
 }
 
+// Nombres de los grupos irregulares habituales (actual:normal).
+const TUPLET_NAMES = {
+  "2:3": "dosillo",
+  "3:2": "tresillo",
+  "4:3": "cuatrillo",
+  "5:4": "quintillo",
+  "6:4": "seisillo",
+  "7:4": "septillo",
+  "9:8": "nonillo",
+};
+
 /** Texto corto de una <note>: compás, altura y figura (p. ej. "compás 3 · F♯4 · negra"). */
 export function describeNote(noteEl) {
   const measure = noteEl.closest("measure")?.getAttribute("number");
@@ -791,7 +882,14 @@ export function describeNote(noteEl) {
       : "silencio";
   const type = noteEl.querySelector("type")?.textContent;
   const dots = noteEl.querySelectorAll(":scope > dot").length;
-  const figure = `${TYPE_NAMES[type] || type || ""}${dots ? " con puntillo" : ""}`;
+  let figure = `${TYPE_NAMES[type] || type || ""}${dots ? " con puntillo" : ""}`;
+  const modification = child(noteEl, "time-modification");
+  if (modification) {
+    const actual = child(modification, "actual-notes")?.textContent;
+    const normal = child(modification, "normal-notes")?.textContent;
+    figure += ` de ${TUPLET_NAMES[`${actual}:${normal}`] || `grupo ${actual}:${normal}`}`;
+  }
+  if (child(noteEl, "grace")) figure = `nota de adorno (${figure})`;
   return `compás ${measure} · ${name} · ${figure}`;
 }
 

@@ -1,4 +1,4 @@
-import { EditHistory, editElement } from "../editHistory";
+import { EditHistory, editElement, toggleInSet } from "../editHistory";
 import {
   findNote,
   firstTime,
@@ -141,5 +141,42 @@ describe("EditHistory: cambios sin guardar", () => {
     history.clear();
     expect(history.canUndo).toBe(false);
     expect(history.isDirty).toBe(false);
+  });
+});
+
+describe("toggleInSet (avisos descartados)", () => {
+  const setup = () => {
+    let dismissed = new Set(["1:length"]);
+    const history = new EditHistory();
+    const command = (key, on) =>
+      toggleInSet(
+        () => dismissed,
+        (next) => (dismissed = next),
+        key,
+        on,
+        on ? "ignorar aviso" : "restaurar aviso"
+      );
+    return { history, command, get: () => dismissed };
+  };
+
+  it("descartar y restaurar se deshacen y cuentan como cambios sin guardar", () => {
+    const { history, command, get } = setup();
+    expect(history.execute(command("2:bar", true))).toBe(true);
+    expect([...get()].sort()).toEqual(["1:length", "2:bar"]);
+    expect(history.isDirty).toBe(true);
+    history.undo();
+    expect([...get()]).toEqual(["1:length"]);
+    expect(history.isDirty).toBe(false);
+    history.redo();
+    expect(get().has("2:bar")).toBe(true);
+    expect(history.execute(command("1:length", false))).toBe(true);
+    expect(get().has("1:length")).toBe(false);
+  });
+
+  it("no apunta nada si el aviso ya estaba así", () => {
+    const { history, command } = setup();
+    expect(history.execute(command("1:length", true))).toBe(false);
+    expect(history.execute(command("3:symbols", false))).toBe(false);
+    expect(history.canUndo).toBe(false);
   });
 });

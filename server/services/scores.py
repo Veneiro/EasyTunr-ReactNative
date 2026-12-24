@@ -4,6 +4,12 @@ La salida del OMR (``sheet["musicxml"]``) no se modifica nunca: hace falta para
 las métricas y para medir cuánto corrige el usuario. Cada vez que el usuario
 guarda desde el editor se añade una versión nueva (``sheet["versions"]``, de la
 más antigua a la más reciente) y el editor abre siempre la última.
+
+El estado de la revisión (``sheet["review"]``) lo calcula el editor, que es quien
+comprueba los avisos: cuándo se abrió por primera vez, cuántos avisos quedan sin
+resolver en la versión guardada y qué avisos ha descartado el usuario porque no
+eran errores. La biblioteca lo usa para distinguir «Sin revisar», «En corrección»
+y «Corregida».
 """
 
 import json
@@ -21,6 +27,10 @@ MUSICXML_ROOTS = {"score-partwise", "score-timewise"}
 
 # Una partitura de varias páginas ronda los cientos de KB: 5 MB deja margen de sobra.
 MAX_MUSICXML_BYTES = 5 * 1024 * 1024
+
+# Límites de los avisos descartados (cada uno es "<compás>:<tipo>", p. ej. "12:length").
+MAX_DISMISSED = 5000
+MAX_DISMISSED_KEY_LENGTH = 64
 
 
 class ScoreError(ValueError):
@@ -88,6 +98,9 @@ def validate_musicxml(text):
 def save_version(sheet, text, conversions_folder, now=None):
     """Guarda ``text`` como versión nueva de ``sheet`` y devuelve la entrada añadida.
 
+    Si ``text`` es igual que la versión vigente (p. ej. solo se han descartado
+    avisos), no se crea ninguna versión y devuelve ``None``.
+
     Modifica ``sheet`` (añade la versión a ``sheet["versions"]``); persistirlo en
     la base de datos es cosa de quien llama.
     """
@@ -95,6 +108,8 @@ def save_version(sheet, text, conversions_folder, now=None):
     original = sheet.get("musicxml")
     if not original:
         raise ScoreError("Esta partitura no tiene MusicXML.")
+    if _same_as_current(sheet, text, conversions_folder):
+        return None
 
     number = current_version(sheet) + 1
     base = original.split(".", 1)[0]
@@ -105,6 +120,49 @@ def save_version(sheet, text, conversions_folder, now=None):
     version = {"musicxml": filename, "saved_at": (now or datetime.now(UTC)).isoformat()}
     sheet["versions"] = [*(sheet.get("versions") or []), version]
     return version
+
+
+def update_review(sheet, data, now=None):
+    """Apunta en ``sheet["review"]`` el estado de la revisión que manda el editor y lo devuelve.
+
+    ``data`` es ``{"warnings": int, "dismissed": [str]}``: los avisos que quedan
+    sin resolver en la versión guardada y los descartados por el usuario. La
+    primera vez se apunta también cuándo se abrió (``opened_at``). Lanza
+    ``ScoreError`` si los datos no son válidos.
+    """
+    if not isinstance(data, dict):
+        raise ScoreError("Falta el estado de la revisión.")
+    warnings = data.get("warnings")
+    if isinstance(warnings, bool) or not isinstance(warnings, int) or warnings < 0:
+        raise ScoreError("El número de avisos debe ser un entero no negativo.")
+    dismissed = data.get("dismissed", [])
+    if (
+        not isinstance(dismissed, list)
+        or len(dismissed) > MAX_DISMISSED
+        or not all(isinstance(key, str) and 0 < len(key) <= MAX_DISMISSED_KEY_LENGTH for key in dismissed)
+    ):
+        raise ScoreError("La lista de avisos descartados no es válida.")
+
+    stamp = (now or datetime.now(UTC)).isoformat()
+    previous = sheet.get("review") or {}
+    review = {
+        "opened_at": previous.get("opened_at") or stamp,
+        "updated_at": stamp,
+        "warnings": warnings,
+        # Sin repetidos y en un orden estable.
+        "dismissed": sorted(set(dismissed)),
+    }
+    sheet["review"] = review
+    return review
+
+
+def _same_as_current(sheet, text, conversions_folder):
+    """Si ``text`` coincide con el MusicXML de la versión vigente."""
+    path = os.path.join(conversions_folder, current_musicxml_file(sheet) or "")
+    try:
+        return os.path.isfile(path) and read_musicxml(path) == text
+    except (ScoreError, UnicodeDecodeError, OSError):
+        return False
 
 
 def _read_compressed_musicxml(path):
