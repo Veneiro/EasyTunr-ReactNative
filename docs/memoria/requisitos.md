@@ -30,7 +30,7 @@
 | RF-11 | Subir una foto desde la cámara o la galería, o varias como páginas de una partitura (varias fotos seguidas con la cámara, o varias imágenes de la galería o del ordenador). | ✅ |
 | RF-12 | Subir un PDF (también multipágina). | ✅ (página a página con progreso y resultado unido; probado de extremo a extremo con copisteria) |
 | RF-13 | Poner nombre a la partitura al subirla. | ✅ |
-| RF-14 | Convertir la imagen a MusicXML de forma asíncrona y ver el progreso (estado y tiempo transcurrido). | ✅ |
+| RF-14 | Convertir la imagen a MusicXML de forma asíncrona y ver el progreso (estado y tiempo transcurrido). | ✅ (con el rediseño: pasos, página actual y, al terminar, «Revisar ahora» abre la partitura en el editor) |
 | RF-15 | Preprocesar en el servidor las fotos que no vienen del escáner (perspectiva, enderezado, contraste). | ⏳ |
 | RF-16 | Elegir el motor OMR (Clarity-OMR o copisteria), por configuración del servidor. | ✅ |
 | RF-17 | Que el estado de una conversión sobreviva a un reinicio del servidor. | ✅ (D4: estado en Mongo; las interrumpidas pasan a fallidas con un mensaje claro) |
@@ -44,7 +44,7 @@
 | RF-23 | Descargar el MusicXML. | ✅ |
 | RF-24 | Papelera: lo borrado se puede restaurar durante 30 días; después se elimina con sus archivos. | 💡 (propuesta del rediseño; viabilidad en [diseno-interfaz.md §6.1](diseno-interfaz.md#61-papelera-rf-24--coste-bajo-1-día)) |
 | RF-25 | Cambiar el nombre de una partitura. | ⏳ |
-| RF-26 | Buscar por nombre y filtrar la biblioteca (por revisar, listas, con errores). | ⏳ |
+| RF-26 | Buscar por nombre y filtrar la biblioteca (sin revisar, corregidas, audio). | ✅ (en el cliente, sin tildes ni mayúsculas; `lib/sheetInfo.js`) |
 | RF-27 | Ver en la biblioteca cuántos compases dudosos tiene cada partitura. | 💡 (hace falta guardar un resumen de dudas por partitura) |
 
 ### Editor de corrección
@@ -81,8 +81,8 @@ Conversión de audio a MusicXML (el código existente se mantiene pero no se amp
 | RNF-09 | Despliegue | Backend reproducible con Docker Compose; GPU opcional. | `docker compose up` en una máquina limpia. |
 | RNF-10 | Extensibilidad | Añadir un motor OMR nuevo sin tocar la API (patrón Strategy). | ✅ copisteria añadido así (`server/omr/`). |
 | RNF-11 | Licencias | Dependencias compatibles con la publicación del código (Verovio LGPL-3.0, copisteria Apache-2.0). | Revisión de licencias. |
-| RNF-12 | Accesibilidad | Contraste WCAG 2.2 AA (≥ 4,5:1 en texto normal), objetivos táctiles ≥ 44 × 44 px, iconos con etiqueta y estados que no dependen solo del color. | Contrastes calculados en [diseno-interfaz.md §3](diseno-interfaz.md#3-sistema-visual) (todos ≥ 5,2:1 en el rediseño); revisión de la app implementada. |
-| RNF-13 | Usabilidad | Interfaz adaptada a cada uso: en el móvil, escanear a un toque desde cualquier pantalla; en pantalla ancha, menú lateral y editor con la imagen original y los avisos a la vista. | Bocetos en [docs/diseno/](../diseno/README.md); recuento de pasos y SUS en el estudio con usuarios. |
+| RNF-12 | Accesibilidad | Contraste WCAG 2.2 AA (≥ 4,5:1 en texto normal), objetivos táctiles ≥ 44 × 44 px, iconos con etiqueta y estados que no dependen solo del color. | Contrastes calculados en [diseno-interfaz.md §3](diseno-interfaz.md#3-sistema-visual) (todos ≥ 5,2:1 en el rediseño); ✅ implementado en la app: iconos ocultos a los lectores de pantalla, botones de icono con etiqueta y objetivos de 44 px (`screens/components/ui/`). |
+| RNF-13 | Usabilidad | Interfaz adaptada a cada uso: en el móvil, escanear a un toque desde cualquier pantalla; en pantalla ancha, menú lateral y editor con la imagen original y los avisos a la vista. | Bocetos en [docs/diseno/](../diseno/README.md); ✅ implementado (navegación adaptable, D15); recuento de pasos y SUS en el estudio con usuarios. |
 
 ## 4. Casos de uso principales
 
@@ -120,7 +120,7 @@ flowchart LR
   3. El usuario selecciona una nota y cambia su altura, duración o alteración, o la borra o inserta otra.
   4. Puede deshacer y rehacer.
   5. Guarda: el servidor crea una versión nueva y conserva la original.
-- **Alternativas:** 5a. Sale sin guardar: el editor avisa.
+- **Alternativas:** 5a. Sale sin guardar: el editor pide confirmación (botón de volver, gesto o tecla atrás).
 
 ### CU-3 · Gestionar la biblioteca
 Listar con miniaturas, reordenar arrastrando y borrar con confirmación.

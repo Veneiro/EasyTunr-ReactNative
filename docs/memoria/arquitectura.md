@@ -45,6 +45,8 @@ flowchart TB
 
 ### Cliente
 - **Lógica, vista y estilos separados** en cada pantalla (`screens/js`, `screens/views`, `screens/styles`).
+- **Navegación adaptable (D15):** una pila con las pestañas principales (Inicio, Biblioteca, Nueva conversión, Audio, Cuenta) y el editor encima a pantalla completa. Las pestañas se ven como barra inferior en el móvil y como menú lateral a partir de 1024 px (`screens/components/AppNavigation.js`).
+- **Sistema visual:** fichas de diseño en `screens/styles/theme.js` y componentes comunes en `screens/components/ui/`; la lógica de presentación que no dibuja (estado de una partitura, fechas relativas, búsqueda) está en `lib/sheetInfo.js`, probada con Jest.
 - **Toda petición autenticada** pasa por `lib/http.js` (`authFetch`), que añade el token, lo renueva y cierra la sesión si caduca.
 - **Editor:** un componente web (`'use dom'`). En web es un componente React normal; en Android/iOS, Expo lo monta en un WebView. El estado de la edición vive dentro del componente; la parte nativa solo le pasa el MusicXML y recibe avisos (ver [decisiones.md](decisiones.md#d3)).
 
@@ -153,7 +155,7 @@ classDiagram
     string status  // pending | processing | completed | failed
     string message
     object progress  // {done, total}: páginas convertidas
-    object result  // {musicxml_url, skipped_pages}
+    object result  // {sheet_key, musicxml_url, skipped_pages}
     datetime created_at
     datetime updated_at
     datetime expires_at  // índice TTL
@@ -180,7 +182,7 @@ Especificación completa en `/docs` (Swagger UI) y `/openapi.json`.
 | POST | `/auth/refresh` | Renovar el token. |
 | POST | `/upload/photo` | Subir imagen o PDF y lanzar la conversión → `202 {task_id}`. |
 | POST | `/upload/audio` | Subir audio y lanzar la conversión (fuera de alcance, se mantiene). |
-| GET | `/conversion_status/<task_id>` | Estado de una conversión (solo del propio usuario). |
+| GET | `/conversion_status/<task_id>` | Estado de una conversión (solo del propio usuario). Al terminar, `result` incluye la `sheet_key` de la partitura nueva, para abrirla en el editor. |
 | GET | `/sheets` | Biblioteca del usuario. |
 | PATCH | `/sheets/reorder` | Reordenar (`sheet_keys`). |
 | DELETE | `/sheets/<sheet_key>` | Borrar partitura y archivos. |

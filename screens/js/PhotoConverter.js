@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 
@@ -18,18 +19,36 @@ import { appendFile } from "../../lib/uploadFile";
 import PhotoConverterView from "../views/PhotoConverterView";
 
 /**
- * Subida de una partitura (escáner de documentos, galería, cámara o PDF) y
- * seguimiento de su conversión a MusicXML.
+ * Nueva conversión: subida de una partitura (escáner de documentos, galería,
+ * cámara o PDF) y seguimiento de su conversión a MusicXML.
  *
- * En web se usan `<input type="file">` ocultos; en nativo, el escáner del sistema
- * (solo en development builds), expo-image-picker y expo-document-picker.
+ * Estados de la pantalla: elegir el origen → revisar las páginas → procesando →
+ * lista (con «Revisar ahora») o error (con «Volver a intentarlo»).
+ *
+ * En web se usan `<input type="file">` ocultos (y se pueden soltar archivos
+ * arrastrándolos); en nativo, el escáner del sistema (solo en development
+ * builds), expo-image-picker y expo-document-picker.
+ *
+ * Parámetro de navegación opcional `start` ("scan", "camera", "gallery" o "pdf",
+ * con `at` para distinguir peticiones): abre directamente ese origen (desde el Inicio).
  */
-export default function PhotoConverter({ navigation }) {
+export default function PhotoConverter({ navigation, route }) {
   // Archivo seleccionado: { uri, name, isPdf, file?, pages? } (file solo en web; pages si son
   // varias imágenes, que se suben como páginas de una sola partitura).
   const [selected, setSelected] = useState(null);
   const [name, setName] = useState("");
   const [uploadPhase, setUploadPhase] = useState("");
+  // Paso de la conversión en curso ("upload" o "convert") y páginas hechas `{ done, total }`.
+  const [step, setStep] = useState("upload");
+  const [progress, setProgress] = useState(null);
+  // Resultado: `{ sheetKey, name, skippedPages, message }` si terminó bien, o el mensaje de error.
+  const [result, setResult] = useState(null);
+  const [conversionError, setConversionError] = useState(null);
+  const isFocused = useIsFocused();
+  const focusedRef = useRef(isFocused);
+  useEffect(() => {
+    focusedRef.current = isFocused;
+  }, [isFocused]);
   // Momento en que empezó la subida (null = no se está subiendo) y reloj para el contador.
   const [uploadStartedAt, setUploadStartedAt] = useState(null);
   const [now, setNow] = useState(() => Date.now());
@@ -75,37 +94,69 @@ export default function PhotoConverter({ navigation }) {
       return;
     }
 
+    const displayName = name.trim() || selected.name;
+    setConversionError(null);
+    setResult(null);
+    setProgress(null);
+    setStep("upload");
     setUploadStartedAt(Date.now());
     setNow(Date.now());
-    setUploadPhase("Subiendo archivo...");
+    setUploadPhase("Subiendo archivo…");
     try {
       const taskId = await startConversion("/upload/photo", await buildFormData());
-      setUploadPhase("Reconociendo la partitura con el modelo...");
+      setStep("convert");
+      setUploadPhase("Reconociendo la partitura…");
       const task = await waitForConversion(taskId, {
-        onProgress: setUploadPhase,
+        onProgress: (message, current) => {
+          setUploadPhase(message);
+          if (current?.progress) setProgress(current.progress);
+        },
         isCancelled: () => !mountedRef.current,
       });
       if (task && mountedRef.current) {
-        // Si alguna página no se pudo leer (portada, página en blanco), el mensaje lo dice.
-        notify(
-          "¡Partitura transcrita!",
-          task.result?.skipped_pages?.length
-            ? task.message
-            : "Ya puedes descargar el MusicXML desde Conversiones."
-        );
+        const skippedPages = task.result?.skipped_pages || [];
+        setResult({
+          sheetKey: task.result?.sheet_key || null,
+          name: displayName,
+          skippedPages,
+          message: task.message,
+        });
         setSelected(null);
         setName("");
-        navigation.navigate("Conversions");
+        // Si el usuario se fue a otra pantalla mientras tanto, se le avisa.
+        if (!focusedRef.current) {
+          notify("Partitura lista", `«${displayName}» ya está en la biblioteca.`);
+        }
       }
     } catch (error) {
-      if (!(error instanceof SessionExpiredError)) {
-        notify("Error en la conversión", error.message);
+      if (!(error instanceof SessionExpiredError) && mountedRef.current) {
+        setConversionError(error.message);
       }
     } finally {
       if (mountedRef.current) {
         setUploadStartedAt(null);
         setUploadPhase("");
       }
+    }
+  };
+
+  /** Vuelve al principio (otra conversión, u otros archivos tras un error). */
+  const reset = () => {
+    setSelected(null);
+    setName("");
+    setResult(null);
+    setConversionError(null);
+    setProgress(null);
+  };
+
+  const openResult = () => {
+    const sheetKey = result?.sheetKey;
+    const sheetName = result?.name;
+    reset();
+    if (sheetKey) {
+      navigation.navigate("Editor", { sheetKey, name: sheetName });
+    } else {
+      navigation.navigate("Conversions");
     }
   };
 
@@ -204,20 +255,48 @@ export default function PhotoConverter({ navigation }) {
     }
   };
 
-  // Web: cambio en cualquiera de los <input type="file"> ocultos. Con varias imágenes, el
-  // navegador no dice en qué orden se eligieron: se ordenan por nombre (foto1, foto2…).
-  const onFileChange = (event) => {
+  // Web: archivos elegidos en los <input type="file"> ocultos o soltados en la zona de arrastre.
+  // Con varias imágenes, el navegador no dice en qué orden se eligieron: se ordenan por
+  // nombre (foto1, foto2…).
+  const selectWebFiles = (fileList, append = false) => {
     const files = sortByName(
-      Array.from(event.target.files || []).map((file) => {
+      Array.from(fileList || []).map((file) => {
         const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
         return { uri: isPdf ? null : URL.createObjectURL(file), name: file.name, isPdf, file };
       })
     );
-    selectFiles(files, appendRef.current);
+    if (files.length) {
+      setConversionError(null);
+      setResult(null);
+      selectFiles(files, append);
+    }
+  };
+
+  const onFileChange = (event) => {
+    selectWebFiles(event.target.files, appendRef.current);
     appendRef.current = false;
     // Permite volver a elegir el mismo archivo.
     event.target.value = "";
   };
+
+  // Desde el Inicio: abre directamente el origen pedido (una vez por petición). Las
+  // funciones de selección se recrean en cada render: el efecto usa las últimas.
+  const sourcesRef = useRef(null);
+  useEffect(() => {
+    sourcesRef.current = { scanDocument, takePhoto, pickImage, pickPdf };
+  });
+  const start = route?.params?.start;
+  const startAt = route?.params?.at;
+  const startRef = useRef(null);
+  useEffect(() => {
+    if (!start || !startAt || startRef.current === startAt || uploading) return;
+    startRef.current = startAt;
+    const sources = sourcesRef.current;
+    if (start === "scan" && isDocumentScannerAvailable) sources.scanDocument();
+    else if (start === "camera") sources.takePhoto(false);
+    else if (start === "gallery") sources.pickImage(false);
+    else if (start === "pdf" && Platform.OS !== "web") sources.pickPdf();
+  }, [start, startAt, uploading]);
 
   return (
     <PhotoConverterView
@@ -226,7 +305,11 @@ export default function PhotoConverter({ navigation }) {
       setName={setName}
       uploading={uploading}
       uploadPhase={uploadPhase}
+      step={step}
+      progress={progress}
       elapsedSeconds={elapsedSeconds}
+      result={result}
+      conversionError={conversionError}
       pickImage={() => pickImage(false)}
       pickPdf={pickPdf}
       takePhoto={() => takePhoto(false)}
@@ -236,6 +319,14 @@ export default function PhotoConverter({ navigation }) {
       canScan={isDocumentScannerAvailable}
       scanDocument={scanDocument}
       uploadImage={uploadImage}
+      onReset={reset}
+      onOpenResult={openResult}
+      onOpenLibrary={() => {
+        reset();
+        navigation.navigate("Conversions");
+      }}
+      onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home"))}
+      onDropFiles={(files) => selectWebFiles(files, Boolean(selected && !selected.isPdf))}
       fileInputRef={fileInputRef}
       cameraInputRef={cameraInputRef}
       onFileChange={onFileChange}

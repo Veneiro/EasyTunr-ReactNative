@@ -11,21 +11,26 @@ import * as DocumentPicker from "expo-document-picker";
 import { startConversion, waitForConversion } from "../../lib/conversions";
 import { SessionExpiredError } from "../../lib/http";
 import { notify } from "../../lib/notify";
+import { sheetName } from "../../lib/sheetInfo";
 import { appendFile } from "../../lib/uploadFile";
+import useSheets from "../../lib/useSheets";
 import AudioScreenView from "../views/AudioScreenView";
 
 const MIME_TYPES = { mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4" };
 
 /**
- * Grabación o selección de un audio y conversión a MusicXML.
- * (Fuera del alcance principal del TFG: se mantiene, pero no se amplía.)
+ * Grabación o selección de un audio y conversión a MusicXML; al terminar se abre
+ * en el editor. En pantalla ancha muestra también las conversiones de audio.
+ * (Fuera del alcance principal del TFG, D2: se mantiene, pero no se amplía.)
  */
 export default function AudioScreen({ navigation }) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const { isRecording } = useAudioRecorderState(recorder);
+  const { isRecording, durationMillis } = useAudioRecorderState(recorder);
+  const { sheets } = useSheets();
   // Archivo listo para subir: { uri, name, type, file? } (file solo en web).
   const [audio, setAudio] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -36,6 +41,7 @@ export default function AudioScreen({ navigation }) {
   }, []);
 
   const startRecording = async () => {
+    setError(null);
     try {
       const { granted } = await requestRecordingPermissionsAsync();
       if (!granted) {
@@ -64,6 +70,7 @@ export default function AudioScreen({ navigation }) {
   };
 
   const pickAudioFile = async () => {
+    setError(null);
     const result = await DocumentPicker.getDocumentAsync({ type: "audio/*" });
     if (result.canceled || !result.assets?.length) {
       return;
@@ -90,17 +97,23 @@ export default function AudioScreen({ navigation }) {
       return;
     }
     setLoading(true);
+    setError(null);
     try {
       const taskId = await startConversion("/upload/audio", await buildFormData());
       const task = await waitForConversion(taskId, { isCancelled: () => !mountedRef.current });
       if (task && mountedRef.current) {
-        notify("¡Audio transcrito!", "Ya puedes descargar el MusicXML desde Conversiones.");
         setAudio(null);
-        navigation.navigate("Conversions");
+        const sheetKey = task.result?.sheet_key;
+        if (sheetKey) {
+          navigation.navigate("Editor", { sheetKey, name: audio.name });
+        } else {
+          notify("¡Audio transcrito!", "Ya está en la biblioteca.");
+          navigation.navigate("Conversions");
+        }
       }
-    } catch (error) {
-      if (!(error instanceof SessionExpiredError)) {
-        notify("Error en la conversión", error.message);
+    } catch (uploadError) {
+      if (!(uploadError instanceof SessionExpiredError) && mountedRef.current) {
+        setError(uploadError.message);
       }
     } finally {
       if (mountedRef.current) {
@@ -112,12 +125,19 @@ export default function AudioScreen({ navigation }) {
   return (
     <AudioScreenView
       recording={isRecording}
+      durationMillis={durationMillis}
       audioName={audio?.name}
       startRecording={startRecording}
       stopRecording={stopRecording}
       pickAudioFile={pickAudioFile}
+      clearAudio={() => setAudio(null)}
       loading={loading}
+      error={error}
       uploadAudio={uploadAudio}
+      audioSheets={sheets.filter((sheet) => sheet.type === "audio")}
+      onOpenSheet={(sheet) =>
+        navigation.navigate("Editor", { sheetKey: sheet.sheet_key, name: sheetName(sheet) })
+      }
     />
   );
 }

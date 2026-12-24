@@ -205,7 +205,7 @@
 
 <a id="d15"></a>
 ## D15 · Rediseño de la interfaz: sistema visual común y navegación adaptable
-- **Fecha:** 7 dic 2026 · **Estado:** decidida; bocetos hechos, implementación pendiente.
+- **Fecha:** 7 dic 2026 · **Estado:** implementada (fases 1–3; detalle en [diseno-interfaz.md §11](diseno-interfaz.md#11-implementación-fases-13)).
 - **Contexto:** la interfaz creció pantalla a pantalla. Usa la misma maqueta en el móvil y en el ordenador (un panel centrado sobre un degradado), navega con iconos sin texto en la cabecera, usa emojis como iconos, y algunos colores de estado no llegan al contraste mínimo (problemas detallados en [diseno-interfaz.md §1](diseno-interfaz.md#1-motivación)).
 - **Alternativas:**
   - Retocar los estilos pantalla a pantalla: más rápido, pero no arregla la navegación ni el uso en pantalla ancha.
@@ -213,7 +213,13 @@
   - **Sistema visual propio y ligero** (fichas de diseño en `theme.js` y una docena de componentes) con dos maquetas: barra inferior en el móvil y menú lateral en pantalla ancha.
 - **Decisión:** la tercera. Se mantiene la paleta violeta del proyecto, más sobria (primario `#6D4AF0`, fondos casi blancos, sin degradados), con colores de estado accesibles. No se quita ninguna sección: Audio vuelve a la navegación principal aunque no se amplíe ([D2](#d2)), y la prueba del editor sigue disponible en desarrollo. Antes de implementar nada se dibujaron todas las pantallas (23, más el sistema visual) en [docs/diseno/](../diseno/README.md).
 - **Motivo:** responde a cómo se usa la app (el móvil captura, el ordenador corrige, D1); contraste AA medido en todos los colores de texto; las fases de implementación son independientes, así que se puede parar en cualquiera (plan en [diseno-interfaz.md §8](diseno-interfaz.md#8-plan-de-implementación)).
-- **Consecuencias:** una dependencia nueva (`@react-navigation/bottom-tabs`) y las fuentes (`@expo-google-fonts`). Los iconos pasan a Material Design Icons *outline*, que ya están instalados. El editor solo cambia de colores. Para la memoria hay que guardar capturas de la interfaz actual *antes* de cambiarla.
+- **Consecuencias:**
+  - Dependencias nuevas: `@react-navigation/bottom-tabs`, `expo-font` y las fuentes (`@expo-google-fonts/inter`, `@expo-google-fonts/plus-jakarta-sans`). Sale `react-native-paper`.
+  - Los iconos pasan a Material Design Icons *outline*, que ya estaban instalados.
+  - El editor solo cambia de colores.
+  - El menú lateral es la misma barra de pestañas colocada a la izquierda (`tabBarPosition: "left"`): una sola definición de rutas para el móvil y el ordenador.
+  - El resultado de una conversión incluye `sheet_key`, para abrir la partitura nueva al terminar.
+  - Las capturas de antes y después están en `docs/capturas/`.
 
 <a id="d16"></a>
 ## D16 · Papelera con borrado lógico

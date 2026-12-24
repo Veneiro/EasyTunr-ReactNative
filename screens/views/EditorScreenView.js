@@ -1,11 +1,17 @@
 import React, { useState } from "react";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import EditorLoadingOverlay from "../components/EditorLoadingOverlay";
 import ExportMenu from "../components/ExportMenu";
 import PageImageView from "../components/PageImageView";
 import ScoreView from "../components/ScoreView.dom";
+import AppText from "../components/ui/AppText";
+import Button from "../components/ui/Button";
+import IconButton from "../components/ui/IconButton";
+import useLayout from "../components/ui/useLayout";
 import styles from "../styles/EditorScreenStyle";
+import { colors } from "../styles/theme";
 
 /** A partir de este ancho la imagen va al lado del editor; por debajo, debajo. */
 const SIDE_BY_SIDE_MIN_WIDTH = 900;
@@ -20,6 +26,7 @@ export default function EditorScreenView({
   name,
   score,
   error,
+  onBack,
   onSave,
   onExport,
   exportMenu,
@@ -31,7 +38,8 @@ export default function EditorScreenView({
   editorStatus,
   openedAt,
 }) {
-  const { width } = useWindowDimensions();
+  const { width, wide } = useLayout();
+  const insets = useSafeAreaInsets();
   const sideBySide = width >= SIDE_BY_SIDE_MIN_WIDTH;
   // En móvil la imagen ocupa sitio: se puede ocultar.
   const [showImage, setShowImage] = useState(true);
@@ -75,30 +83,64 @@ export default function EditorScreenView({
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <IconButton
+          icon="chevron-left"
+          label="Volver"
+          onPress={onBack}
+          variant="onDark"
+          iconSize={26}
+        />
         <View style={styles.headerText}>
-          <Text style={styles.title} numberOfLines={1}>
+          <AppText variant="subheading" color={colors.white} numberOfLines={1}>
             {name || "Partitura"}
-          </Text>
-          {score && <Text style={styles.subtitle}>{versionLabel(score)}</Text>}
+          </AppText>
+          {score && (
+            <AppText variant="caption" color={colors.inkText} numberOfLines={1}>
+              {versionLabel(score)}
+            </AppText>
+          )}
         </View>
-        {score && (
-          <Pressable style={styles.headerButton} onPress={onExport}>
-            <Text style={styles.headerButtonText}>Exportar</Text>
-          </Pressable>
-        )}
-        {hasImage && (
-          <Pressable style={styles.headerButton} onPress={() => setShowImage((value) => !value)}>
-            <Text style={styles.headerButtonText}>
-              {showImage ? "Ocultar original" : "Ver original"}
-            </Text>
-          </Pressable>
-        )}
+        {hasImage &&
+          (wide ? (
+            <Button
+              title={showImage ? "Ocultar original" : "Ver original"}
+              icon={showImage ? "eye-off-outline" : "eye-outline"}
+              variant="onDark"
+              size="sm"
+              onPress={() => setShowImage((value) => !value)}
+            />
+          ) : (
+            <IconButton
+              icon={showImage ? "eye-off-outline" : "eye-outline"}
+              label={showImage ? "Ocultar el original" : "Ver el original"}
+              onPress={() => setShowImage((value) => !value)}
+              variant="onDark"
+            />
+          ))}
+        {score &&
+          (wide ? (
+            <Button
+              title="Exportar"
+              icon="download-outline"
+              variant="onDark"
+              size="sm"
+              onPress={onExport}
+            />
+          ) : (
+            <IconButton
+              icon="download-outline"
+              label="Exportar"
+              onPress={onExport}
+              variant="onDark"
+            />
+          ))}
       </View>
 
       {error ? (
         <View style={styles.center}>
-          <Text style={styles.error}>{error}</Text>
+          <AppText style={styles.error}>{error}</AppText>
+          <Button title="Volver a la biblioteca" variant="secondary" onPress={onBack} />
         </View>
       ) : !score ? (
         <View style={styles.center}>

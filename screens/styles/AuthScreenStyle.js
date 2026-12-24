@@ -1,77 +1,10 @@
 import { StyleSheet } from "react-native";
-import { theme } from "./theme";
 
+/** Estilos de las pantallas de acceso (la maqueta común está en components/AuthLayout.js). */
 export default StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "transparent",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-    width: "100%",
-    maxWidth: 680,
-    alignSelf: "center",
-  },
-  panel: {
-    width: "100%",
-    maxWidth: 500,
-    backgroundColor: theme.colors.glass,
-    borderWidth: 1,
-    borderColor: theme.colors.glassBorder,
-    borderRadius: theme.radius.lg,
-    paddingVertical: 26,
-    paddingHorizontal: 18,
-    ...theme.shadow,
-  },
-  title: {
-    fontSize: 34,
-    fontWeight: "800",
-    color: theme.colors.primaryDark,
-    marginBottom: 18,
-    textAlign: "center",
-    letterSpacing: 0.3,
-  },
-  input: {
-    width: "100%",
-    maxWidth: "100%",
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: 15,
-    marginBottom: 14,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    color: theme.colors.text,
-  },
-  button: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 14,
-    borderRadius: theme.radius.pill,
-    alignItems: "center",
-    marginBottom: 12,
-    width: "100%",
-    minWidth: 240,
-    maxWidth: "100%",
-    ...theme.shadow,
-  },
-  secondaryButton: {
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
-  buttonText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 16,
-    letterSpacing: 0.3,
-  },
-  secondaryButtonText: {
-    color: theme.colors.primary,
-  },
-  error: {
-    color: theme.colors.danger,
-    marginBottom: 10,
-    textAlign: "center",
-    fontWeight: "700",
-  },
+  switch: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  group: { gap: 8 },
+  meter: { gap: 6 },
+  bars: { flexDirection: "row", gap: 4 },
+  bar: { flex: 1, height: 4, borderRadius: 2 },
 });

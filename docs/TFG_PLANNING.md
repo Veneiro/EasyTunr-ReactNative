@@ -14,7 +14,8 @@
 - [ ] Consultar la normativa de TFG de la escuela: fechas de depósito y defensa, plantilla de la memoria y trámites con firma del tutor.
 - [ ] Probar en el móvil el editor nuevo (modo escritura de MuseScore, barras de unión, avisos de los compases corregidos).
 - [x] **Capturas de la interfaz actual antes de empezar el rediseño** (web y móvil: acceso, inicio, foto, conversiones, editor, audio). Hacen falta para comparar antes y después en la memoria; después de la fase 1 ya no se podrán sacar sin volver atrás en git.
-- [ ] Revisar los bocetos del rediseño ([docs/diseno/](diseno/README.md)) y decidir si entran la Papelera y el acceso con QR.
+- [x] Revisar los bocetos del rediseño ([docs/diseno/](diseno/README.md)). Papelera y acceso con QR quedan como propuestas para después.
+- [ ] **`npm install` en Windows** (entra `@react-navigation/bottom-tabs`, `expo-font` y las fuentes; sale `react-native-paper`) y probar el rediseño en la web y en el móvil. Hace falta regenerar el development build por `expo-font`.
 - [ ] Reconstruir la imagen del servidor (`docker compose build server`, por Verovio y Cairo de la exportación) y regenerar el development build (`expo-sharing`); después, probar «Exportar» en el móvil.
 
 ---
@@ -84,7 +85,7 @@
 | D12 | Manejo del editor | Igual que MuseScore 4 (atajos, modo escritura con cursor, barra de herramientas) sobre el motor propio; se descarta integrar Aria/MuseScore (nativo, sin web, GPL v3) | ✅ implementado (6 dic) |
 | D13 | Varias páginas | Transcribir cada página por separado (progreso, saltar las ilegibles) y unir los MusicXML en el servidor (`score_merge.py`), para los dos motores | ✅ implementado (6 dic) |
 | D14 | Exportar | PDF y MIDI generados en el servidor con Verovio (como el editor) + CairoSVG; en el móvil, menú de compartir (`expo-sharing`) | ✅ implementado (6 dic) |
-| D15 | Rediseño de la interfaz | Sistema visual propio (paleta violeta más sobria, contraste AA) y navegación adaptable: barra inferior en el móvil, menú lateral en pantalla ancha. No se quita ninguna sección. Bocetos de todas las pantallas en `docs/diseno/` | ✅ decidido (7 dic); implementación ⏳ |
+| D15 | Rediseño de la interfaz | Sistema visual propio (paleta violeta más sobria, contraste AA) y navegación adaptable: barra inferior en el móvil, menú lateral en pantalla ancha. No se quita ninguna sección. Bocetos de todas las pantallas en `docs/diseno/` | ✅ implementado (7 dic, fases 1–3) |
 | D16 | Papelera | Borrado lógico (`deleted_at`) y purga a los 30 días al listar y al arrancar | 💡 propuesta (7 dic) |
 | D17 | Entrar con el móvil | QR de un solo uso al estilo WhatsApp Web + sesiones registradas y revocables | 💡 propuesta (7 dic) |
 
@@ -158,8 +159,8 @@
 
 ### Semanas F–G · 9 – 18 ene — Móvil, preprocesado y calidad
 - [ ] Interfaz de revisión rápida en móvil (táctil) sobre el mismo editor.
-- [ ] Rediseño de la interfaz, fases 1–3 de [diseno-interfaz.md §8](memoria/diseno-interfaz.md#8-plan-de-implementación): fichas de diseño y componentes, navegación adaptable y pantallas existentes. Antes de empezar, las capturas de la interfaz actual.
-- [ ] Rediseño, fase 4: buscar y filtrar, renombrar, estados vacío y de error, preferencias, refresco de la biblioteca.
+- [x] Rediseño de la interfaz, fases 1–3 de [diseno-interfaz.md §8](memoria/diseno-interfaz.md#8-plan-de-implementación): fichas de diseño y componentes, navegación adaptable y pantallas existentes. *(7 dic; detalle en §11)*
+- [ ] Rediseño, fase 4: renombrar, preferencias y refresco de la biblioteca. *(buscar y filtrar y los estados vacío y de error ya están)*
 - [ ] 💡 Papelera (D16, RF-24) y entrar en la web con el móvil (D17, RF-04/05).
 - [ ] Preprocesado OpenCV en el servidor (fotos de galería/web), activable con flag para el A/B.
 - [x] Imagen original al lado del editor con resaltado del compás (si da tiempo).
@@ -303,3 +304,15 @@ Actividad reciente y notificaciones del rediseño → entrar con el móvil (D17)
   - **Siguiente:** que el autor revise los bocetos y saque capturas de la interfaz actual; después, fase 1 del rediseño (fichas de diseño y componentes).
 - **2026-12-07** · Capturas de la interfaz actual antes del rediseño, en `docs/capturas/` (29 PNG): todas las pantallas (acceso, registro, inicio y menú de cuenta, audio, foto, procesando, biblioteca vacía y con una partitura, exportar, editor y prueba del editor) en ordenador (1440 × 900) y en móvil (390 × 844), con una cuenta de prueba y una conversión real. Se ven fallos que el rediseño debe corregir: el enlace del registro se corta en el móvil y la pantalla de foto se desborda en horizontal.
   - **Siguiente:** fase 1 del rediseño (fichas de diseño y componentes).
+- **2026-12-07** · Rediseño de la interfaz implementado (D15, fases 1–3), sin cambiar la arquitectura:
+  - **Base:** fichas de diseño en `theme.js`, fuentes Inter y Plus Jakarta Sans, y componentes comunes en `screens/components/ui/`.
+  - **Navegación:** barra inferior en el móvil y menú lateral en pantalla ancha, con las mismas rutas. El editor va a pantalla completa. Salen `AppHeader` y `react-native-paper`.
+  - **Pantallas:** todas rediseñadas: acceso, registro, inicio, nueva conversión (con procesando, lista y error), biblioteca (búsqueda, filtros, panel de acciones), editor (cabecera y colores de la barra), audio y Cuenta, que es nueva.
+  - **Servidor:** el resultado de la conversión incluye `sheet_key`, así que «Revisar ahora» abre la partitura nueva en el editor (prueba nueva en `server/tests/test_conversion_result.py`).
+  - **Fallos corregidos:**
+    - En web, el editor empujaba la imagen original fuera de la pantalla (ya pasaba antes).
+    - Nombres accesibles de los botones con icono.
+    - Enlace del registro cortado y pantalla de foto desbordada en el móvil.
+  - **Pruebas:** Jest pasa de 147 a 179 (estado de las partituras, fechas relativas, búsqueda, contraseña, saludo y una prueba de que la ayuda de atajos coincide con el editor). Lint, Prettier y Ruff sin avisos.
+  - **Capturas «después»** en `docs/capturas/despues/`, sacadas con Playwright sobre la web exportada y la API simulada.
+  - **Siguiente:** `npm install` en Windows y probarlo en el móvil real (development build); después, la fase 4 que queda (renombrar, preferencias, refresco).

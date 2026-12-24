@@ -1,7 +1,7 @@
 /**
  * Atajos de teclado: los de MuseScore 4 por defecto.
  */
-import { keyAction, neighbourDuration } from "../editorKeys";
+import { EDITOR_SHORTCUTS, keyAction, neighbourDuration } from "../editorKeys";
 
 const press = (key, mods = {}) => keyAction({ key, code: "", ...mods });
 
@@ -58,4 +58,13 @@ describe("neighbourDuration", () => {
     expect(neighbourDuration("quarter", -1)).toBe("eighth");
     expect(neighbourDuration("whole", 1)).toBeNull();
   });
+});
+
+describe("EDITOR_SHORTCUTS (ayuda de la pantalla de Cuenta)", () => {
+  it.each(EDITOR_SHORTCUTS.map((shortcut) => [shortcut.label, shortcut]))(
+    "%s hace lo que dice",
+    (_label, { example, action }) => {
+      expect(keyAction({ code: "", ...example })?.[0]).toBe(action);
+    }
+  );
 });

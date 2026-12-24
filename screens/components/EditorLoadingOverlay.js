@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 
 import styles from "../styles/EditorLoadingOverlayStyle";
-import { theme } from "../styles/theme";
+import { colors } from "../styles/theme";
 
 /** A partir de aquí se explica por qué tarda (la primera apertura descarga el editor). */
 const SLOW_AFTER_SECONDS = 5;
@@ -42,7 +42,7 @@ export default function EditorLoadingOverlay({ phase, message, since }) {
   const seconds = Math.max(0, Math.floor((now - since) / 1000));
   return (
     <View style={styles.overlay}>
-      <ActivityIndicator size="large" color={theme.colors.primary} />
+      <ActivityIndicator size="large" color={colors.primary} />
       <Text style={styles.text}>{PHASE_TEXT[phase] || PHASE_TEXT.opening}</Text>
       {seconds >= SLOW_AFTER_SECONDS && (
         <Text style={styles.hint}>

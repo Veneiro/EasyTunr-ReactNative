@@ -11,13 +11,21 @@ EasyTunr-ReactNative/
 │   ├── authImage.js            # Descarga de imágenes protegidas por JWT (data URI)
 │   ├── exportFormats.js        # Formatos de exportación (PDF, MIDI, MusicXML) y nombre del archivo
 │   ├── exportScore.js          # Exportar: descarga en web (.native.js: menú de compartir del móvil)
-│   ├── useScoreExport.js       # Estado del menú «Exportar» (biblioteca y editor)
+│   ├── useScoreExport.js       # Estado de la exportación (menú «Exportar» y exportación directa)
+│   ├── useSheets.js            # Biblioteca del usuario, recargada al volver a cada pantalla
+│   ├── sheetInfo.js            # Estado, páginas, fecha relativa, búsqueda y recuentos de las partituras
+│   ├── session.js              # Contexto de sesión (correo, cerrar sesión), nombre y saludo
+│   ├── passwordStrength.js     # Seguridad orientativa de la contraseña (registro)
 │   └── notify.js               # Avisos y confirmaciones (web y nativo)
 ├── screens/
 │   ├── js/                     # Lógica (estado y handlers) de cada pantalla
 │   ├── views/                  # JSX de cada pantalla (solo presentación)
-│   ├── styles/                 # StyleSheets + theme.js (colores, radios, sombras)
-│   └── components/             # Componentes compartidos (AppHeader, AuthImage…) y el editor:
+│   ├── styles/                 # StyleSheets + theme.js (fichas de diseño: colores, tipografía, espaciado…)
+│   └── components/             # Componentes compartidos y el editor:
+│       ├── ui/                 #   sistema visual: AppText, Button, TextField, Sheet, Screen, useLayout…
+│       ├── AppNavigation.js    #   barra inferior (móvil) o menú lateral (pantalla ancha) de las pestañas
+│       ├── AuthLayout.js       #   maqueta de acceso y registro
+│       ├── SheetRow.js / SheetCard.js / SheetActions.js  #   partitura en lista, en cuadrícula y sus acciones
 │       ├── ScoreView.dom.js    #   editor (componente web; DOM component en nativo): dibujo y gestos
 │       ├── scoreModel.js       #   operaciones sobre el DOM del MusicXML (el modelo del editor)
 │       ├── scoreInput.js       #   modo escritura de notas con cursor (como en MuseScore)
@@ -90,7 +98,7 @@ EasyTunr-ReactNative/
 
 ## Tech stack
 
-- **Frontend:** React Native 0.83, Expo 55, React 19.2, React Navigation 7, react-native-paper, dnd-kit (web).
+- **Frontend:** React Native 0.88, Expo 58, React 19.3, React Navigation 7 (pila y pestañas), expo-font (Inter y Plus Jakarta Sans), Material Design Icons, dnd-kit (web).
 - **Backend:** Flask 3, flask-jwt-extended, PyMongo, copisteria y Clarity-OMR (PyTorch), librosa, music21, Gunicorn.
 - **Infra:** Docker Compose (MongoDB 7 + backend), scripts para WSL.
 

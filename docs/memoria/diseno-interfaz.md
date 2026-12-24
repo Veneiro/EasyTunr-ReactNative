@@ -1,6 +1,6 @@
 # Diseño de la interfaz
 
-> Para los capítulos 4 (Análisis) y 5 (Diseño), y para la evaluación de usabilidad (capítulo 8). Estado a 7 dic 2026.
+> Para los capítulos 4 (Análisis), 5 (Diseño) y 6 (Implementación), y para la evaluación de usabilidad (capítulo 8). Estado a 7 dic 2026: fases 1–3 implementadas (§11).
 > **Estado:** ✅ implementado · 🟡 parcial · ⏳ pendiente · 💡 opcional (si da tiempo).
 >
 > Los bocetos de cada pantalla están en [docs/diseno/](../diseno/README.md): una página HTML por pantalla, que se abre en el navegador sin nada más, y una captura PNG que sirve como figura para la memoria. El original editable es un lienzo de diseño de Claude, privado del autor (enlace en el README de la carpeta).
@@ -26,7 +26,7 @@ La interfaz actual (dic 2026) se hizo pantalla a pantalla a medida que se añad�
 3. **Mantener la paleta violeta** del proyecto, pero más sobria: un acento fuerte, fondos casi blancos, sin degradados.
 4. **Cada estado tiene su color y su texto:** lista, con compases dudosos, procesando, error. Nunca solo color.
 5. **Accesible por diseño:** contraste AA, objetivos táctiles de al menos 44 × 44 px, iconos con etiqueta.
-6. **No quitar funciones.** Se conservan todas las secciones actuales, incluida la conversión de audio (que sigue sin ampliarse, [D2](decisiones.md#d2)) y la prueba del editor de desarrollo. Las secciones nuevas se marcan como propuesta con su coste (§6).
+6. **No quitar funciones.** Se conservan todas las secciones actuales, incluida la conversión de audio (que sigue sin ampliarse, [D2](decisiones.md#d2)). Las secciones nuevas se marcan como propuesta con su coste (§6).
 
 ## 3. Sistema visual
 
@@ -77,7 +77,6 @@ flowchart LR
     Inicio --> Audio[Audio a partitura] --> Proc
     Inicio --> Cuenta[Cuenta y ajustes] --> Papelera
     Cuenta --> QRmovil[Entrar en el ordenador con QR]
-    Cuenta --> Lab[Prueba del editor · solo desarrollo]
   end
   QRmovil -. aprueba .-> QRweb
 ```
@@ -90,11 +89,11 @@ Una fila por sección. «Hoy» es el archivo actual que se rediseña; las seccio
 |---------|-------|-----------|-----|-------------------------------------|
 | Acceso | `M-Login` | `D-Login` | `LoginScreen` | ✅ funciones existentes (RF-02); rediseño ⏳ |
 | Crear cuenta | `M-Registro` | pestaña en `D-Login` | `RegisterScreen` | ✅ RF-01; el medidor de seguridad y repetir la contraseña son solo cliente ⏳ |
-| Inicio | `M-Inicio` | `D-Inicio` | `HomeScreen` | 🟡 accesos directos ✅; «Por revisar» necesita el resumen de dudas por partitura (§7); «Actividad» 💡 |
+| Inicio | `M-Inicio` | `D-Inicio` | `HomeScreen` | ✅ rediseñado: accesos directos, recientes y «sin revisar» (por versiones, §11); «Actividad» 💡 |
 | Escanear y revisar páginas | `M-Captura` | `D-Nueva` | `PhotoConverter` | ✅ RF-10–13 (escáner, cámara, galería, PDF, varias páginas, nombre); girar/recortar una página 💡 |
 | Procesando | `M-Procesando` | cola «En curso» de `D-Nueva` | `PhotoConverter` (estado de subida) | ✅ RF-14 (progreso por página y tiempo); la lista de fases depende de RF-15; seguir en segundo plano con aviso 💡 |
 | Error de conversión | `M-Error` | fila de error en `D-Nueva` | avisos de `lib/notify.js` | 🟡 el servidor ya salta las páginas ilegibles y lo dice (D13); rehacer una sola página 💡 |
-| Biblioteca | `M-Biblioteca` | `D-Biblioteca` | `ConversionsScreen` | ✅ RF-20–23 (miniaturas, arrastrar, borrar, exportar); buscar, filtrar y contadores ⏳ |
+| Biblioteca | `M-Biblioteca` | `D-Biblioteca` | `ConversionsScreen` | ✅ rediseñada, con buscar, filtrar y contadores (RF-26); el recuento de compases dudosos por partitura (RF-27) 💡 |
 | Biblioteca vacía | `M-Vacia` | — | texto «No hay partituras» | ⏳ solo interfaz |
 | Acciones de una partitura | `M-Acciones` | menú de la tarjeta | botones de la tarjeta + `ExportMenu` | ✅ exportar (RF-37), ver original, abrir editor; renombrar ⏳; «Mover a la papelera» depende de §6.1 |
 | Editor | `M-Editor` | `D-Editor` | `EditorScreen` + `ScoreView.dom.js` | ✅ RF-30–40; el panel «Por revisar» usa datos que ya calcula el editor; reproducir (RF-41) 💡 |
@@ -103,7 +102,7 @@ Una fila por sección. «Hoy» es el archivo actual que se rediseña; las seccio
 | Papelera | `M-Papelera` | `D-Papelera` | — | 💡 nueva (§6.1) |
 | Entrar con el móvil (QR) | `M-VincularQR` | `D-Vincular` | — | 💡 nueva (§6.2) |
 | Cuenta y ajustes | `M-Cuenta` | `D-Cuenta` | menú de usuario de `AppHeader` | 🟡 cerrar sesión ✅; preferencias del editor ⏳; sesiones abiertas y cambiar contraseña 💡; atajos ✅ (salen de `editorKeys.js`) |
-| Prueba del editor | enlace en Cuenta | enlace en Cuenta | `EditorLabScreen` (solo `__DEV__`) | ✅ se mantiene, solo en desarrollo |
+| Prueba del editor | — | — | — | ❌ retirada: era una pantalla temporal para elegir la librería de dibujo ([D3](decisiones.md#d3)) |
 
 ## 6. Secciones nuevas: viabilidad con el sistema actual
 
@@ -180,10 +179,10 @@ Esto también refuerza RNF-06: hoy un token robado vale hasta que caduca.
 
 Por fases, de forma que cada una deje la app funcionando y se pueda parar en cualquiera. Ninguna toca el editor por dentro: su barra de herramientas (en `ScoreView.dom.js`) solo recibe los nuevos colores.
 
-1. **Base:** fichas de diseño (colores, tipografía, espaciado, radios, sombras) en `screens/styles/theme.js`; fuentes; componentes comunes en `screens/components/ui/`. Se retiran `GradientBackground` y los emojis.
-2. **Navegación:** barra inferior en el móvil (`@react-navigation/bottom-tabs`, dependencia nueva) y menú lateral en pantalla ancha, con un único árbol de rutas y una maqueta que cambia con `useWindowDimensions`.
-3. **Pantallas existentes** con el nuevo diseño y sin cambios en el servidor: Acceso, Registro, Inicio, Escanear, Procesando, Biblioteca, Acciones/Exportar, envoltorio del editor, Audio y Cuenta (cerrar sesión).
-4. **Mejoras pequeñas:** buscar y filtrar, renombrar, estados vacío y de error, preferencias, refresco automático.
+1. ✅ **Base:** fichas de diseño (colores, tipografía, espaciado, radios, sombras) en `screens/styles/theme.js`; fuentes; componentes comunes en `screens/components/ui/`. Se retiran `GradientBackground` y los emojis.
+2. ✅ **Navegación:** barra inferior en el móvil (`@react-navigation/bottom-tabs`, dependencia nueva) y menú lateral en pantalla ancha, con un único árbol de rutas y una maqueta que cambia con `useWindowDimensions`.
+3. ✅ **Pantallas existentes** con el nuevo diseño y sin cambios en el servidor: Acceso, Registro, Inicio, Escanear, Procesando, Biblioteca, Acciones/Exportar, envoltorio del editor, Audio y Cuenta (cerrar sesión).
+4. 🟡 **Mejoras pequeñas:** buscar y filtrar ✅, estados vacío y de error ✅; faltan renombrar, preferencias y refresco automático.
 5. **Papelera** (§6.1).
 6. **Entrar con el móvil y sesiones abiertas** (§6.2).
 7. **Opcionales:** resumen de dudas en la biblioteca, actividad, reproducir, notificaciones.
@@ -192,7 +191,7 @@ Por fases, de forma que cada una deje la app funcionando y se pueda parar en cua
 
 ## 9. Cómo se evaluará
 
-- **Antes y después:** capturas de la interfaz actual frente a las nuevas, con los contrastes de §3. Las del «antes» ya están en [docs/capturas/](../capturas/) (7 dic 2026, cada pantalla en ordenador a 1440 × 900 y en móvil a 390 × 844); las del «después» se sacarán con los mismos nombres y tamaños.
+- **Antes y después:** capturas de la interfaz actual frente a las nuevas, con los contrastes de §3. Las del «antes» ya están en [docs/capturas/](../capturas/) (7 dic 2026, cada pantalla en ordenador a 1440 × 900 y en móvil a 390 × 844); las del «después» están en [docs/capturas/despues/](../capturas/despues/) con los mismos nombres y tamaños (web exportada con datos de ejemplo; detalles en §11).
 - **Pasos para la tarea principal** (escanear y convertir desde el Inicio): hoy, «Escanear Partitura» → «Escanear Documento» → escáner → «Subir N páginas»; con el rediseño, «Escanear» (en el Inicio o en la barra) → escáner → «Convertir». Se cuenta en el estudio con usuarios.
 - **Estudio con usuarios (semana H):** cuestionario SUS (RNF-05, objetivo ≥ 70) y tiempo por tarea, con la interfaz nueva.
 
@@ -204,3 +203,37 @@ Por fases, de forma que cada una deje la app funcionando y se pueda parar en cua
 | 7 dic 2026 | Primera ronda de bocetos: sistema visual, flujo móvil (acceso, inicio, revisar páginas, procesando, biblioteca, revisión rápida) y tres pantallas de ordenador (biblioteca, nueva conversión, editor). |
 | 7 dic 2026 | Revisión del autor: no quitar ninguna sección (vuelve Audio a la navegación), mantener Papelera y el QR como propuestas, rediseñar todas las secciones antes de implementar nada y documentarlo. |
 | 7 dic 2026 | Segunda ronda: 23 pantallas en total (14 de móvil, 9 de ordenador) más el sistema visual; análisis de viabilidad de Papelera y QR (§6); el QR se replantea como «entrar en el ordenador con el móvil». Contrastes medidos. Capturas y HTML en `docs/diseno/`. |
+| 7 dic 2026 | Implementación de las fases 1–3 (§11): fichas de diseño, componentes, navegación adaptable y todas las pantallas existentes, más las mejoras de la fase 4 que no necesitan servidor (buscar, filtrar, estados vacío y de error). Capturas «después» en `docs/capturas/despues/`. |
+
+## 11. Implementación (fases 1–3)
+
+Hecha el 7 dic 2026, sin cambiar la arquitectura: solo cambia el cliente, más un campo en el resultado de las conversiones (abajo).
+
+### Qué se ha construido
+- **Fichas de diseño** en `screens/styles/theme.js`: colores (los de §3), escala tipográfica (`type`), espaciado, radios, sombras, el ancho a partir del cual se usa la maqueta de escritorio (`WIDE_BREAKPOINT`, 1024 px) y el tamaño mínimo táctil (44 px). Las fuentes (Inter y Plus Jakarta Sans) se cargan en `App.js` con `expo-font`; si fallan, la app sigue con las del sistema.
+- **Componentes comunes** en `screens/components/ui/`: `AppText`, `Button`, `IconButton`, `Icon`, `TextField`, `StatusChip`, `Notice`, `Card`, `ListRow`, `EmptyState`, `FilterChips`, `Sheet` (hoja inferior en el móvil y diálogo en pantalla ancha), `Screen`, `ScreenHeader`, `PageTitle`, `Logo` y el *hook* `useLayout`. Encima de ellos van los de la app: `AppNavigation`, `AuthLayout`, `SheetRow`, `SheetCard`, `SheetThumb`, `SheetActions`, `ExportFormats`, `ExportMenu` y `DropZone`.
+- **Navegación** (`App.js`, `screens/components/AppNavigation.js`): una pila con las pestañas principales (Inicio, Biblioteca, Nueva conversión, Audio, Cuenta) y, encima, el editor a pantalla completa. Las pestañas usan `@react-navigation/bottom-tabs` con una barra propia: en el móvil, barra inferior con el botón de escanear en el centro (se oculta en el flujo de nueva conversión); en pantalla ancha, la misma barra se coloca a la izquierda (`tabBarPosition: "left"`) y se dibuja como menú lateral. Se retiran la cabecera antigua (`AppHeader`), el fondo degradado, la animación de entrada y `react-native-paper`, que solo usaba la cabecera.
+- **Pantallas:**
+  - Acceso y registro con maqueta común. El registro añade medidor de seguridad (orientativo) y repetir la contraseña, comprobados en el cliente; el servidor sigue validando.
+  - Inicio distinto en el móvil (acción principal arriba) y en pantalla ancha (saludo, accesos, sin revisar y recientes). Los accesos abren directamente el escáner o el selector (parámetro `start`).
+  - Nueva conversión con cuatro estados: elegir el origen, revisar las páginas, procesando (pasos, página actual y tiempo) y resultado. Si termina bien, ofrece «Revisar ahora»; si falla, explica el motivo y deja reintentar sin volver a elegir las páginas. En web se pueden soltar archivos arrastrándolos.
+  - Biblioteca con búsqueda (sin tildes ni mayúsculas), filtros, contadores y un panel de acciones por partitura con los tres formatos de exportación a la vista. Sigue siendo ordenable arrastrando, pero solo con la lista completa: reordenar una lista filtrada no tendría un significado claro.
+  - Editor con cabecera nueva (volver, versión, original, exportar). Pide confirmación al salir con cambios sin guardar (CU-2, 5a). Su barra de herramientas (componente web) usa los nuevos colores, y la selección pasa de rojo a violeta.
+  - Audio: solo cambia el aspecto (D2). En pantalla ancha muestra además las conversiones de audio.
+  - Cuenta (nueva; sustituye al menú de la cabecera): datos, atajos del editor y cerrar sesión.
+
+### Decisiones tomadas al implementar
+- **«Sin revisar» y «Corregida» en lugar de «Lista» y «N dudosos».** El servidor no guarda cuántos compases dudosos tiene cada partitura (se calculan en el editor), así que la biblioteca usa lo que sí sabe: si hay versiones guardadas desde el editor (`lib/sheetInfo.js`). Mostrar el número de dudas queda como RF-27.
+- **Abrir el resultado al terminar.** `GET /conversion_status` devuelve ahora `sheet_key` en el resultado (`_completed_result` en `server/api/conversions.py`, con su prueba), y la app abre la partitura nueva en el editor con «Revisar ahora», también tras convertir un audio. Así se cumple el paso 6 de CU-1.
+- **Lógica de presentación sin interfaz y probada:** estado, páginas, fechas relativas («hace 5 min»), búsqueda y recuentos (`lib/sheetInfo.js`), nombre y saludo (`lib/session.js`) y seguridad de la contraseña (`lib/passwordStrength.js`). La tabla de atajos que enseña Cuenta (`EDITOR_SHORTCUTS` en `editorKeys.js`) tiene una prueba que comprueba que cada atajo hace lo que dice, para que la ayuda no se quede desfasada. Son 32 pruebas nuevas: 179 en total con Jest.
+- **Las secciones sin servidor no aparecen.** Papelera, entrar con el móvil, «Por revisar» del menú lateral y actividad reciente siguen siendo propuestas (§6 y §7). La interfaz no enseña nada que todavía no funcione.
+
+### Fallos encontrados y corregidos al probar
+- **En web, el editor empujaba la imagen original fuera de la pantalla.** La navegación de pila envuelve cada pantalla en un contenedor con `min-height: 100%` que crece con el contenido, y la partitura medía unos 3000 px. Se arregla con `cardStyle: { flex: 1 }` y con `minHeight: 0` en los paneles del editor. El fallo ya existía antes del rediseño.
+- **Nombre accesible de los botones con icono.** En web, el carácter del icono (la fuente de iconos usa glifos) entraba en el nombre que leen los lectores de pantalla, como «󰐕 Nueva conversión». Los iconos se marcan con `aria-hidden`.
+- **Fallos visibles en las capturas del «antes»:** el enlace del registro cortado en el móvil y la pantalla de foto desbordada en horizontal. Desaparecen con las maquetas nuevas (`02-registro-movil.png`, `05-foto-movil.png` del «después»).
+
+### Cómo se ha comprobado
+- `npm run lint` y Prettier sin avisos; 179 pruebas de Jest. Ruff y pytest del servidor, con las 2 pruebas nuevas.
+- La app exportada a web (`expo export -p web`) recorrida con Playwright en móvil (390 × 844) y en escritorio (1440 × 900), con la API simulada y datos de ejemplo. Se cubren todas las pantallas y los estados de procesando, lista y error. De ahí salen las capturas de [docs/capturas/despues/](../capturas/despues/), con los mismos nombres que las del «antes». No hay captura de la prueba del editor porque la exportación es de producción y esa pantalla solo existe en desarrollo.
+- **Pendiente:** probarlo en un móvil real (development build), sobre todo la barra inferior con la zona segura, el escáner lanzado desde el Inicio y la lista arrastrable nativa.

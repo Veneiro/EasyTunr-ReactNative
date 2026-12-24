@@ -1019,7 +1019,7 @@ export default function ScoreView({ musicxml, original, onEvent, onSave, confide
   return (
     <div style={styles.root}>
       <style>
-        {".sel, .sel * { fill: #d00 !important; stroke: #d00 !important; }" +
+        {`.sel, .sel * { fill: ${SELECTION_COLOR} !important; stroke: ${SELECTION_COLOR} !important; }` +
           ".input-cursor { pointer-events: none; }"}
       </style>
       <div style={styles.toolbar}>
@@ -1188,31 +1188,79 @@ export default function ScoreView({ musicxml, original, onEvent, onSave, confide
   );
 }
 
+// Colores del rediseño (screens/styles/theme.js). Este componente es web (DOM
+// component en nativo) y no usa StyleSheet, así que se repiten aquí.
+const SELECTION_COLOR = "#6D4AF0";
+const UI = {
+  text: "#1E1538",
+  muted: "#5B4E7A",
+  primary: "#6D4AF0",
+  primarySoft: "#EEE8FF",
+  border: "#E4DCF7",
+  borderStrong: "#D6CAF7",
+  bg: "#F7F4FD",
+  warnBg: "#FFF1DC",
+  warnBorder: "#F2CF94",
+  warnText: "#6B4000",
+};
+const FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const baseButton = {
+  borderRadius: 10,
+  border: `1px solid ${UI.border}`,
+  background: "#fff",
+  color: UI.text,
+  cursor: "pointer",
+  fontFamily: FONT,
+};
+
 const styles = {
-  root: { display: "flex", flexDirection: "column", height: "100%", fontFamily: "system-ui" },
+  root: {
+    display: "flex",
+    flexDirection: "column",
+    height: "100%",
+    fontFamily: FONT,
+    color: UI.text,
+  },
   toolbar: {
     display: "flex",
     alignItems: "center",
     gap: 8,
-    padding: 8,
-    background: "#f3f3f3",
+    padding: "8px 12px",
+    background: "#fff",
+    borderBottom: `1px solid ${UI.border}`,
     position: "sticky",
     top: 0,
   },
-  button: { minWidth: 44, minHeight: 44, fontSize: 18 },
-  info: { fontSize: 13, flex: 1 },
-  save: { fontSize: 15, padding: "0 12px" },
-  doubts: { fontSize: 15, background: "#ffe1b3" },
+  button: { ...baseButton, minWidth: 44, minHeight: 44, fontSize: 18 },
+  info: { fontSize: 13, flex: 1, color: UI.muted },
+  save: {
+    fontSize: 15,
+    fontWeight: 600,
+    padding: "0 16px",
+    background: UI.primary,
+    color: "#fff",
+    border: `1px solid ${UI.primary}`,
+  },
+  doubts: {
+    fontSize: 15,
+    fontWeight: 600,
+    background: UI.warnBg,
+    color: UI.warnText,
+    border: `1px solid ${UI.warnBorder}`,
+  },
   palette: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
     gap: 4,
-    padding: "4px 8px 8px",
-    background: "#f3f3f3",
-    borderBottom: "1px solid #ddd",
+    padding: "6px 12px 8px",
+    background: UI.bg,
+    borderBottom: `1px solid ${UI.border}`,
   },
   paletteButton: {
+    ...baseButton,
+    border: "1px solid transparent",
+    background: "transparent",
     minWidth: 40,
     minHeight: 40,
     fontSize: 15,
@@ -1221,31 +1269,50 @@ const styles = {
     alignItems: "center",
     justifyContent: "center",
   },
-  paletteActive: { background: "#d9ccff", border: "2px solid #5e3cd6", fontWeight: "bold" },
+  paletteActive: {
+    background: UI.primary,
+    border: `1px solid ${UI.primary}`,
+    color: "#fff",
+    fontWeight: "bold",
+  },
   dot: { fontSize: 9 },
-  separator: { width: 1, alignSelf: "stretch", background: "#ccc", margin: "0 4px" },
+  separator: { width: 1, alignSelf: "stretch", background: UI.borderStrong, margin: "4px 6px" },
   inputBar: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
     gap: 4,
-    padding: "6px 8px",
-    background: "#e8efff",
-    borderBottom: "1px solid #b9cdf5",
+    padding: "6px 12px",
+    background: UI.primarySoft,
+    borderBottom: `1px solid ${UI.borderStrong}`,
   },
-  noteButton: { minWidth: 48, minHeight: 44, fontSize: 15 },
-  modeText: { fontSize: 13, marginLeft: 8 },
+  noteButton: {
+    ...baseButton,
+    border: `1px solid ${UI.borderStrong}`,
+    minWidth: 48,
+    minHeight: 44,
+    fontSize: 15,
+    fontWeight: 600,
+  },
+  modeText: { fontSize: 13, marginLeft: 8, color: UI.muted },
   banner: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
     gap: 6,
-    padding: 8,
-    background: "#fff4d6",
-    borderBottom: "1px solid #f0d58c",
+    padding: "8px 12px",
+    background: UI.warnBg,
+    borderBottom: `1px solid ${UI.warnBorder}`,
   },
-  bannerText: { fontSize: 13, flexBasis: "100%" },
-  chip: { minWidth: 52, minHeight: 40, fontSize: 15 },
-  chipActive: { fontWeight: "bold", border: "2px solid #c77700" },
+  bannerText: { fontSize: 13, flexBasis: "100%", color: UI.warnText },
+  chip: {
+    ...baseButton,
+    borderRadius: 999,
+    border: `1px solid ${UI.warnBorder}`,
+    minWidth: 52,
+    minHeight: 40,
+    fontSize: 15,
+  },
+  chipActive: { fontWeight: "bold", border: "2px solid #8A5300" },
   score: { flex: 1, overflow: "auto", background: "#fff" },
 };

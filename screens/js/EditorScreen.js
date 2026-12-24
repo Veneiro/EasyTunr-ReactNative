@@ -15,9 +15,11 @@ import EditorScreenView from "../views/EditorScreenView";
  * «Exportar» descarga la última versión guardada (la genera el servidor); si hay
  * cambios sin guardar, se avisa antes.
  *
+ * Al salir con cambios sin guardar (botón, gesto o tecla atrás) pide confirmación.
+ *
  * Parámetros de navegación: `sheetKey` y `name`.
  */
-export default function EditorScreen({ route }) {
+export default function EditorScreen({ navigation, route }) {
   const { sheetKey, name } = route.params;
   const [score, setScore] = useState(null);
   const [error, setError] = useState(null);
@@ -128,6 +130,31 @@ export default function EditorScreen({ route }) {
     openExport({ sheetKey, name: score?.name || name });
   }, [name, openExport, score, sheetKey]);
 
+  // Salir con cambios sin guardar: se pide confirmación (botón de volver, gesto o tecla atrás).
+  useEffect(
+    () =>
+      navigation.addListener("beforeRemove", (event) => {
+        if (!dirtyRef.current) return;
+        event.preventDefault();
+        confirm(
+          "Cambios sin guardar",
+          "Si sales ahora se perderán los cambios que no has guardado.",
+          "Salir sin guardar"
+        ).then((accepted) => {
+          if (accepted) {
+            dirtyRef.current = false;
+            navigation.dispatch(event.data.action);
+          }
+        });
+      }),
+    [navigation]
+  );
+
+  const goBack = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate("Main", { screen: "Conversions" });
+  }, [navigation]);
+
   // Confianza del compás seleccionado: su caja en la imagen original y su página (si el motor las dio).
   const selectedInfo = useMemo(
     () =>
@@ -144,6 +171,7 @@ export default function EditorScreen({ route }) {
       name={score?.name || name}
       score={score}
       error={error}
+      onBack={goBack}
       onSave={saveScore}
       onExport={exportScore}
       exportMenu={exportMenu}

@@ -78,3 +78,44 @@ export function neighbourDuration(type, direction) {
   const index = order.indexOf(type);
   return index < 0 ? null : order[index + direction] || null;
 }
+
+/**
+ * Atajos principales tal y como se enseñan al usuario (pantalla de Cuenta).
+ * `example` es una pulsación que los produce y `action` lo que hace `keyAction`
+ * con ella; la prueba de editorKeys comprueba que coinciden, para que la ayuda
+ * no se quede desfasada si cambia un atajo.
+ */
+export const EDITOR_SHORTCUTS = [
+  { keys: ["N"], label: "Modo escritura", example: { key: "n" }, action: "toggleInput" },
+  { keys: ["A", "–", "G"], label: "Escribir una nota", example: { key: "c" }, action: "note" },
+  { keys: ["1", "–", "7"], label: "Figura", example: { key: "5" }, action: "duration" },
+  { keys: ["0"], label: "Silencio", example: { key: "0" }, action: "rest" },
+  { keys: ["."], label: "Puntillo", example: { key: "." }, action: "dot" },
+  { keys: ["T"], label: "Ligadura", example: { key: "t" }, action: "tie" },
+  {
+    keys: ["−", "=", "+"],
+    label: "Bemol · becuadro · sostenido",
+    example: { key: "+" },
+    action: "accidental",
+  },
+  {
+    keys: ["↑", "↓"],
+    label: "Subir o bajar un semitono",
+    example: { key: "ArrowUp" },
+    action: "pitch",
+  },
+  {
+    keys: ["Ctrl", "↑"],
+    label: "Subir una octava",
+    example: { key: "ArrowUp", ctrlKey: true },
+    action: "octave",
+  },
+  {
+    keys: ["Supr"],
+    label: "La nota pasa a silencio",
+    example: { key: "Delete" },
+    action: "delete",
+  },
+  { keys: ["J"], label: "Enarmonía", example: { key: "j" }, action: "respell" },
+  { keys: ["Ctrl", "Z"], label: "Deshacer", example: { key: "z", ctrlKey: true }, action: "undo" },
+];

@@ -18,7 +18,7 @@ from services.audio_conversion import convert_audio_to_musicxml
 from services.image_conversion import MAX_PAGES, convert_image_to_musicxml, is_allowed_file
 from services.storage import remove_quietly, save_upload
 from services.tasks import COMPLETED, FAILED, PROCESSING
-from services.users import add_sheet, current_user_id
+from services.users import add_sheet, current_user_id, get_sheet_key
 
 conversions_bp = Blueprint("conversions", __name__)
 
@@ -129,12 +129,22 @@ def _run_conversion(app, task_id, user_id, source_path, display_name, convert, p
             task_id,
             COMPLETED,
             _completed_message(sheet.get("skipped_pages")),
-            result={
-                "musicxml_url": f"/uploads/conversions/{sheet['musicxml']}",
-                "skipped_pages": sheet.get("skipped_pages") or [],
-            },
+            result=_completed_result(sheet),
             progress={"done": pages, "total": pages + len(sheet.get("skipped_pages") or [])} if pages else None,
         )
+
+
+def _completed_result(sheet):
+    """Resultado de una conversión terminada.
+
+    ``sheet_key`` identifica la partitura nueva en la biblioteca, para que la app
+    pueda abrirla directamente en el editor al terminar.
+    """
+    return {
+        "sheet_key": get_sheet_key(sheet),
+        "musicxml_url": f"/uploads/conversions/{sheet['musicxml']}",
+        "skipped_pages": sheet.get("skipped_pages") or [],
+    }
 
 
 def _remove_sources(source_path):

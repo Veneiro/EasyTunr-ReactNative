@@ -91,7 +91,7 @@ export default function PageImageView({
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerText} numberOfLines={1}>
-          Original{pageCount > 1 ? ` · pág. ${pageIndex + 1}/${pageCount}` : ""}
+          Original{pageCount > 1 ? ` · página ${pageIndex + 1} de ${pageCount}` : ""}
           {label ? ` · ${label}` : ""}
         </Text>
         {pageCount > 1 && (
@@ -134,7 +134,7 @@ export default function PageImageView({
         {failed ? (
           <Text style={styles.message}>Imagen no disponible</Text>
         ) : !uri || !viewport ? (
-          <ActivityIndicator style={styles.spinner} />
+          <ActivityIndicator style={styles.spinner} color="#FFFFFF" />
         ) : (
           <>
             <Image

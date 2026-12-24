@@ -1,14 +1,11 @@
-import React, { useCallback, useState } from "react";
-import { useFocusEffect } from "@react-navigation/native";
+import React, { useCallback, useMemo, useState } from "react";
 
 import { authFetchOk, SessionExpiredError } from "../../lib/http";
 import { confirm, notify } from "../../lib/notify";
+import { countSheets, filterSheets, sheetName, thumbnailPath } from "../../lib/sheetInfo";
 import useScoreExport from "../../lib/useScoreExport";
+import useSheets from "../../lib/useSheets";
 import ConversionsScreenView from "../views/ConversionsScreenView";
-
-/** Clave estable de una partitura (la del servidor, o un respaldo para datos antiguos). */
-const getSheetKey = (sheet, index) =>
-  sheet.sheet_key || sheet.musicxml || sheet.filename || `sheet-${index}`;
 
 /** Muestra el error salvo si es de sesión caducada (App.js ya vuelve al login). */
 const reportError = (title, error) => {
@@ -17,102 +14,112 @@ const reportError = (title, error) => {
   }
 };
 
-/** Biblioteca de partituras convertidas: ver, editar, exportar, reordenar y borrar. */
+/**
+ * Biblioteca de partituras convertidas: buscar, filtrar, abrir en el editor,
+ * exportar, ver el original, reordenar (arrastrando) y borrar.
+ */
 export default function ConversionsScreen({ navigation }) {
-  const [conversions, setConversions] = useState([]);
-  // Ruta (/uploads/sheets/...) de la imagen abierta en el modal.
+  const { sheets, setSheets, loading, error } = useSheets();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  // Ruta de la imagen abierta en el visor, y partitura con el panel de acciones abierto.
   const [selectedImage, setSelectedImage] = useState(null);
+  const [actionsFor, setActionsFor] = useState(null);
+  const { openExport, exportSheet, busyFormat, menuProps: exportMenu } = useScoreExport();
 
-  // Se recarga al volver a la pantalla (p. ej. desde el editor, con una versión nueva).
-  useFocusEffect(
-    useCallback(() => {
-      let cancelled = false;
-      authFetchOk("/sheets", {}, "No se pudieron cargar las conversiones.")
-        .then((response) => response.json())
-        .then((data) => {
-          if (cancelled) return;
-          setConversions(
-            (data.sheets || []).map((sheet, index) => ({
-              ...sheet,
-              sheet_key: getSheetKey(sheet, index),
-            }))
-          );
-        })
-        .catch((error) => reportError("Error", error));
-      return () => {
-        cancelled = true;
-      };
-    }, [])
-  );
+  const visible = useMemo(() => filterSheets(sheets, { query, filter }), [sheets, query, filter]);
+  // Reordenar una lista filtrada no tendría un significado claro: solo con la lista completa.
+  const canReorder = filter === "all" && query.trim() === "";
 
   const openEditor = useCallback(
-    (sheet) =>
-      navigation.navigate("Editor", {
-        sheetKey: sheet.sheet_key,
-        name: sheet.name || sheet.filename,
-      }),
+    (sheet) => {
+      setActionsFor(null);
+      navigation.navigate("Editor", { sheetKey: sheet.sheet_key, name: sheetName(sheet) });
+    },
     [navigation]
   );
 
-  const { openExport, menuProps: exportMenu } = useScoreExport();
-  const exportSheet = useCallback(
-    (sheet) => openExport({ sheetKey: sheet.sheet_key, name: sheet.name || sheet.filename }),
-    [openExport]
+  const exportTarget = (sheet) => ({ sheetKey: sheet.sheet_key, name: sheetName(sheet) });
+
+  const deleteSheet = useCallback(
+    async (sheet) => {
+      const accepted = await confirm(
+        "Eliminar partitura",
+        `¿Seguro que quieres eliminar «${sheetName(sheet)}»? Se borran también sus archivos y sus versiones corregidas.`,
+        "Eliminar"
+      );
+      if (!accepted) {
+        return;
+      }
+      setActionsFor(null);
+      // Borrado optimista: se quita de la lista y se restaura si el servidor falla.
+      setSheets((previous) => previous.filter((item) => item.sheet_key !== sheet.sheet_key));
+      try {
+        await authFetchOk(
+          `/sheets/${encodeURIComponent(sheet.sheet_key)}`,
+          { method: "DELETE" },
+          "No se pudo eliminar la partitura."
+        );
+      } catch (deleteError) {
+        setSheets((previous) => [...previous, sheet]);
+        reportError("Error", deleteError);
+      }
+    },
+    [setSheets]
   );
 
-  const deleteSheet = useCallback(async (sheet) => {
-    const sheetName = sheet.name || sheet.filename || "esta partitura";
-    const accepted = await confirm(
-      "Eliminar partitura",
-      `¿Seguro que quieres eliminar "${sheetName}"?`,
-      "Eliminar"
-    );
-    if (!accepted) {
-      return;
-    }
-
-    // Borrado optimista: se quita de la lista y se restaura si el servidor falla.
-    setConversions((previous) => previous.filter((item) => item.sheet_key !== sheet.sheet_key));
-    try {
-      await authFetchOk(
-        `/sheets/${encodeURIComponent(sheet.sheet_key)}`,
-        { method: "DELETE" },
-        "No se pudo eliminar la partitura."
-      );
-    } catch (error) {
-      setConversions((previous) => [...previous, sheet]);
-      reportError("Error", error);
-    }
-  }, []);
-
-  const reorderSheets = useCallback(async (nextList) => {
-    setConversions(nextList);
-    try {
-      await authFetchOk(
-        "/sheets/reorder",
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sheet_keys: nextList.map((item) => item.sheet_key) }),
-        },
-        "No se pudo guardar el nuevo orden."
-      );
-    } catch (error) {
-      reportError("Aviso", error);
-    }
-  }, []);
+  const reorderSheets = useCallback(
+    async (nextList) => {
+      setSheets(nextList);
+      try {
+        await authFetchOk(
+          "/sheets/reorder",
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sheet_keys: nextList.map((item) => item.sheet_key) }),
+          },
+          "No se pudo guardar el nuevo orden."
+        );
+      } catch (reorderError) {
+        reportError("Aviso", reorderError);
+      }
+    },
+    [setSheets]
+  );
 
   return (
     <ConversionsScreenView
-      conversions={conversions}
+      sheets={visible}
+      counts={countSheets(sheets)}
+      loading={loading}
+      error={error}
+      query={query}
+      onQueryChange={setQuery}
+      filter={filter}
+      onFilterChange={setFilter}
+      canReorder={canReorder}
+      onReorder={reorderSheets}
+      onEdit={openEditor}
+      onExport={(sheet) => openExport(exportTarget(sheet))}
+      exportMenu={exportMenu}
+      actionsFor={actionsFor}
+      onOpenActions={setActionsFor}
+      onCloseActions={() => setActionsFor(null)}
+      onExportFormat={(format) =>
+        exportSheet(exportTarget(actionsFor), format, () => setActionsFor(null))
+      }
+      busyFormat={busyFormat}
+      onViewOriginal={() => {
+        const image = thumbnailPath(actionsFor);
+        setActionsFor(null);
+        setSelectedImage(image);
+      }}
+      onDelete={() => deleteSheet(actionsFor)}
       selectedImage={selectedImage}
       onOpenImage={setSelectedImage}
       onCloseImage={() => setSelectedImage(null)}
-      onEdit={openEditor}
-      onExport={exportSheet}
-      exportMenu={exportMenu}
-      onDelete={deleteSheet}
-      onReorder={reorderSheets}
+      onNewConversion={() => navigation.navigate("Photo")}
     />
   );
 }

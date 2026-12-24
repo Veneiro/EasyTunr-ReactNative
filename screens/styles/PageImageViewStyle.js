@@ -1,60 +1,45 @@
 import { StyleSheet } from "react-native";
-import { theme } from "./theme";
 
+import { colors, fonts, radius } from "./theme";
+
+/** Panel oscuro de la imagen original: el papel destaca y el compás se recuadra en ámbar. */
 export default StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#2b2b2b",
-  },
+  container: { flex: 1, backgroundColor: colors.inkSoft },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: theme.colors.bg,
-    borderBottomWidth: 1,
-    borderColor: theme.colors.border,
+    minHeight: 48,
   },
-  headerText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: "700",
-    color: theme.colors.muted,
-  },
+  headerText: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: "#D9CFF7" },
   toggle: {
-    marginLeft: 6,
+    minHeight: 36,
+    minWidth: 36,
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderRadius: radius.sm,
+    backgroundColor: "rgba(255, 255, 255, 0.10)",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  toggleText: {
-    fontSize: 12,
-    color: theme.colors.primaryDark,
-  },
-  toggleDisabled: {
-    opacity: 0.35,
-  },
+  toggleText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.white },
+  toggleDisabled: { opacity: 0.35 },
   panel: {
     flex: 1,
     overflow: "hidden",
+    marginHorizontal: 12,
+    marginBottom: 12,
+    borderRadius: radius.sm,
+    backgroundColor: "#3A3160",
   },
-  spinner: {
-    flex: 1,
-  },
-  message: {
-    color: "#ccc",
-    textAlign: "center",
-    marginTop: 24,
-  },
+  spinner: { flex: 1 },
+  message: { color: colors.inkText, textAlign: "center", marginTop: 24, fontFamily: fonts.regular },
   highlight: {
     position: "absolute",
     borderWidth: 3,
-    borderColor: "#ff3b30",
-    backgroundColor: "rgba(255, 59, 48, 0.12)",
+    borderColor: colors.warning,
+    backgroundColor: "rgba(232, 162, 58, 0.14)",
     borderRadius: 4,
   },
 });

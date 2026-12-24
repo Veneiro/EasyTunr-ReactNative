@@ -1,77 +1,26 @@
 import { StyleSheet } from "react-native";
-import { theme } from "./theme";
+
+import { colors, type } from "./theme";
 
 export default StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.surface,
-  },
+  container: { flex: 1, backgroundColor: colors.surface },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.bg,
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingBottom: 8,
+    backgroundColor: colors.ink,
   },
-  headerText: {
-    flex: 1,
-  },
-  headerButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  headerButtonText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: theme.colors.primaryDark,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: theme.colors.primaryDark,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: theme.colors.muted,
-    marginTop: 2,
-  },
-  bodyRow: {
-    flex: 1,
-    flexDirection: "row",
-  },
-  bodyColumn: {
-    flex: 1,
-  },
-  editor: {
-    flex: 3,
-  },
+  headerText: { flex: 1, minWidth: 0 },
+  // minHeight/minWidth 0: sin ellos, en web el editor crece con la partitura y
+  // empuja la imagen original fuera de la pantalla.
+  bodyRow: { flex: 1, flexDirection: "row", minHeight: 0 },
+  bodyColumn: { flex: 1, minHeight: 0 },
+  editor: { flex: 3, minHeight: 0, minWidth: 0, overflow: "hidden" },
   // Imagen original: a la izquierda en pantallas anchas, debajo en móvil.
-  imageSide: {
-    flex: 2,
-    borderRightWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  imageBelow: {
-    flex: 2,
-    borderTopWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
-  error: {
-    fontSize: 16,
-    color: theme.colors.danger,
-    textAlign: "center",
-  },
+  imageSide: { flex: 2, maxWidth: 520, minHeight: 0 },
+  imageBelow: { flex: 2, minHeight: 0 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 16 },
+  error: { ...type.body, color: colors.dangerText, textAlign: "center", maxWidth: 420 },
 });
