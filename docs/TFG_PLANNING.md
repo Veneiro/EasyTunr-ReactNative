@@ -90,6 +90,7 @@
 | D17 | Entrar con el móvil | QR de un solo uso al estilo WhatsApp Web + sesiones registradas y revocables | 💡 propuesta (7 dic) |
 | D19 | Corregir lo que no son notas | Paletas como las de MuseScore 4 sobre el modelo propio (`scoreMarks.js`): dinámicas, articulaciones, barras, repeticiones, saltos, clave, armadura, compás, insertar/borrar compases; clave y armadura con «releer las notas» | ✅ implementado (7 dic) |
 | D20 | Agrupaciones de notas y lo que faltaba del editor | Grupos irregulares (convertir, agrupar lo que leyó el OMR, separar y fundir), barras de unión, notas de adorno, ornamentos, arpegio, textos y tempo, copiar/pegar y repetir compases (`scoreTuplets.js`, `scoreBeams.js`, `scoreClipboard.js`) | ✅ implementado (7 dic) |
+| D21 | Preprocesado de fotos | OpenCV en tres pasos que solo actúan si hace falta (perspectiva, inclinación, luz); apagado por defecto hasta los resultados de E5 | ✅ implementado (24 dic) |
 | D18 | Estado de revisión | Lo manda el editor (que calcula los avisos): sin abrir → «Sin revisar», con avisos → «En corrección», sin avisos → «Corregida»; los avisos falsos se pueden ignorar | ✅ implementado (7 dic) |
 
 ---
@@ -108,7 +109,7 @@
 - [ ] Estado de las tareas (`services/tasks.py`) en memoria → se pierde al reiniciar y obliga a 1 worker. Persistir en Mongo.
 - [x] `console.log` de depuración y código muerto (limpieza del 18 nov).
 - [ ] Sin pruebas automáticas (ni backend ni frontend).
-- [ ] Sin CI.
+- [x] Sin CI → GitHub Actions *(24 dic)*.
 - [x] La imagen original se borraba tras convertir → ahora se conserva (PNG normalizado o PDF).
 - [ ] `expo-av` está obsoleto en Expo 55 (pantalla de audio). Fuera de alcance, pero migrar a `expo-audio` si da problemas.
 - [x] Descarga del MusicXML solo en web (en nativo muestra un aviso) → en móvil, compartir/guardar con `expo-sharing` *(6 dic, con la exportación, D14)*.
@@ -165,10 +166,10 @@
 - [x] Rediseño de la interfaz, fases 1–3 de [diseno-interfaz.md §8](memoria/diseno-interfaz.md#8-plan-de-implementación): fichas de diseño y componentes, navegación adaptable y pantallas existentes. *(7 dic; detalle en §11)*
 - [ ] Rediseño, fase 4: renombrar, preferencias y refresco de la biblioteca. *(buscar y filtrar y los estados vacío y de error ya están)*
 - [ ] 💡 Papelera (D16, RF-24) y entrar en la web con el móvil (D17, RF-04/05).
-- [ ] Preprocesado OpenCV en el servidor (fotos de galería/web), activable con flag para el A/B.
+- [x] Preprocesado OpenCV en el servidor (fotos de galería/web), activable con flag para el A/B. *(24 dic, D21: `OMR_PREPROCESS`; apagado hasta medirlo)*
 - [x] Imagen original al lado del editor con resaltado del compás (si da tiempo).
 - [ ] Pruebas backend (pytest: auth, sheets, conversión con OMR simulado) *(empezadas: tareas, unión de páginas, conversión de PDF con un motor falso y exportación, 36 pruebas)* y de extremo a extremo en web (Playwright): login → subir → convertir → editar → exportar.
-- [ ] CI con GitHub Actions (lint + pytest + jest). *(24 dic: `.github/workflows/ci.yml` escrito y sus pasos probados en local; falta verla en verde en GitHub)*
+- [x] CI con GitHub Actions (lint + pytest + jest). *(24 dic: `.github/workflows/ci.yml`, en verde en GitHub)*
 
 ### Semana H · 19 – 25 ene — Evaluación
 - [ ] Experimento A/B de precisión: foto sin tratar / escáner de documentos / preprocesado OpenCV (por condición: plana / inclinada / poca luz / curvada), para cada motor (Clarity, copisteria).
@@ -348,3 +349,8 @@ Actividad reciente y notificaciones del rediseño → entrar con el móvil (D17)
   - **CI** (`.github/workflows/ci.yml`): en cada push y pull request, tres trabajos: frontend (ESLint, Prettier, Jest), backend (Ruff, pytest, sin las dependencias de los modelos OMR) y evaluación (Ruff, pytest). Probada en local sobre una copia limpia del repositorio.
   - Retirada la pantalla temporal «Prueba del editor», que dependía de archivos que no están en git.
   - **Siguiente:** ver la CI en verde, probar en el móvil real, hacer las fotos de la evaluación (E4/E5) y el preprocesado con OpenCV.
+- **2026-12-24** · CI en verde en GitHub y preprocesado de fotos con OpenCV (D21, RF-15):
+  - `services/image_preprocess.py`: recorte y perspectiva, inclinación y luz; cada paso solo actúa si hace falta. Se activa con `OMR_PREPROCESS=true` (servidor) o `--preprocess` (`eval/predict.py`).
+  - **Comprobado** con fotos simuladas a partir de los PDF de evaluación y con las fotos reales de *Cumbias*: la hoja sale entera y recta. Aún **no** se ha medido si mejora la transcripción.
+  - **Pruebas:** pytest de 50 a 67. La CI instala también OpenCV.
+  - **Siguiente:** fotos de la evaluación y A/B con y sin preprocesado (E5); después, el estado del arte de la memoria.

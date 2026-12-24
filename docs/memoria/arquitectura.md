@@ -67,7 +67,7 @@ sequenceDiagram
   API->>T: crear tarea (dueño = usuario)
   API->>W: lanzar hilo
   API-->>App: 202 {task_id}
-  W->>W: normalizar imágenes o renderizar el PDF (≤3500 px, PNG por página)
+  W->>W: corregir las fotos (opcional, D21), normalizar imágenes o renderizar el PDF (≤3500 px, PNG por página)
   loop cada página
     W->>T: processing + "Página i de n"
     W->>OMR: transcribir (subproceso)

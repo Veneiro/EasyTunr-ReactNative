@@ -31,7 +31,7 @@
 | RF-12 | Subir un PDF (también multipágina). | ✅ (página a página con progreso y resultado unido; probado de extremo a extremo con copisteria) |
 | RF-13 | Poner nombre a la partitura al subirla. | ✅ |
 | RF-14 | Convertir la imagen a MusicXML de forma asíncrona y ver el progreso (estado y tiempo transcurrido). | ✅ (con el rediseño: pasos, página actual y, al terminar, «Revisar ahora» abre la partitura en el editor) |
-| RF-15 | Preprocesar en el servidor las fotos que no vienen del escáner (perspectiva, enderezado, contraste). | ⏳ |
+| RF-15 | Preprocesar en el servidor las fotos que no vienen del escáner (perspectiva, enderezado, contraste). | 🟡 implementado (D21), apagado por defecto hasta medirlo en E5 |
 | RF-16 | Elegir el motor OMR (Clarity-OMR o copisteria), por configuración del servidor. | ✅ |
 | RF-17 | Que el estado de una conversión sobreviva a un reinicio del servidor. | ✅ (D4: estado en Mongo; las interrumpidas pasan a fallidas con un mensaje claro) |
 
@@ -81,8 +81,8 @@ Conversión de audio a MusicXML (el código existente se mantiene pero no se amp
 | RNF-04 | Precisión | Medir la precisión de cada motor con un conjunto de prueba propio (F1 de notas y OMR-NED) y la mejora por captura/preprocesado. | 🟡 `eval/predict.py` + `eval/evaluate.py` listos (D5); falta el conjunto de prueba. |
 | RNF-05 | Usabilidad | Corregir una partitura en el editor debe ser más rápido que escribirla desde cero; SUS ≥ 70 en el estudio con usuarios. | Estudio con usuarios (semana H). |
 | RNF-06 | Seguridad | Contraseñas con bcrypt; API con JWT; cada usuario solo accede a sus partituras y tareas; errores de la API sin detalles internos. | Pruebas de la API. |
-| RNF-07 | Mantenibilidad | Arquitectura por capas (API → servicios → motores OMR); lint y formato automáticos (ESLint, Prettier, Ruff); convenciones documentadas. | CI en `.github/workflows/ci.yml`; pendiente de su primera ejecución en GitHub. |
-| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. 🟡 Modelo del editor, modo escritura, atajos y deshacer/rehacer con Jest y formatos de exportación con Jest (246 pruebas); backend con pytest (50: tareas, unión de páginas, conversión de PDF con un motor falso, revisión, exportación con Verovio); CI escrita, pendiente de su primera ejecución en GitHub. |
+| RNF-07 | Mantenibilidad | Arquitectura por capas (API → servicios → motores OMR); lint y formato automáticos (ESLint, Prettier, Ruff); convenciones documentadas. | ✅ CI en `.github/workflows/ci.yml`. |
+| RNF-08 | Fiabilidad | Pruebas automáticas del backend y del modelo del editor en CI. | Cobertura en CI. 🟡 Modelo del editor, modo escritura, atajos y deshacer/rehacer con Jest y formatos de exportación con Jest (246 pruebas); backend con pytest (50: tareas, unión de páginas, conversión de PDF con un motor falso, revisión, exportación con Verovio); CI en verde en GitHub. |
 | RNF-09 | Despliegue | Backend reproducible con Docker Compose; GPU opcional. | `docker compose up` en una máquina limpia. |
 | RNF-10 | Extensibilidad | Añadir un motor OMR nuevo sin tocar la API (patrón Strategy). | ✅ copisteria añadido así (`server/omr/`). |
 | RNF-11 | Licencias | Dependencias compatibles con la publicación del código (Verovio LGPL-3.0, copisteria Apache-2.0). | Revisión de licencias. |

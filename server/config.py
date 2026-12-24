@@ -55,4 +55,5 @@ def load_config():
         "JWT_ACCESS_TOKEN_EXPIRES": timedelta(seconds=token_lifetime),
         "UPLOAD_FOLDER": UPLOAD_FOLDER,
         "CONVERSIONS_FOLDER": CONVERSIONS_FOLDER,
+        "OMR_PREPROCESS": env_bool("OMR_PREPROCESS"),
     }

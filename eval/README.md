@@ -61,6 +61,10 @@ docker compose run --rm -v ./eval:/eval -e OMR_COPISTERIA_DETECTOR=2m server pyt
 docker compose run --rm -v ./eval:/eval -e OMR_COPISTERIA_DETECTOR=28m server python /eval/predict.py --name copisteria-28m --engine copisteria
 docker compose run --rm -v ./eval:/eval server python /eval/predict.py --name clarity --engine clarity
 ```
+Para comparar con el preprocesado de fotos (E5), se repite con `--preprocess` y otro nombre:
+```bash
+docker compose run --rm -v ./eval:/eval -e OMR_COPISTERIA_DETECTOR=2m server python /eval/predict.py --name copisteria-2m-pre --engine copisteria --preprocess
+```
 Con GPU, añadir `-f docker-compose.yml -f docker-compose.gpu.yml` después de `docker compose`. Cada ejecución deja `eval/results/<nombre>/<id>.musicxml` y `run.json`, con el tiempo de cada página y los fallos.
 
 **2. Puntuar** (en un entorno de Python aparte, porque musicdiff necesita music21 10 y el servidor usa la 9):
